@@ -155,3 +155,25 @@ def test_failed_approve_or_reject_keeps_order_held(client, monkeypatch, action, 
     monkeypatch.setattr(stripe_svc, fn, boom)
     assert client.post(f"/orders/{r['order_id']}/{action}").status_code == 502
     assert client.get("/events").json()["orders"][0]["decision"] == "held"
+
+
+def test_duplicate_cart_is_refused_not_charged_twice(client):
+    first = client.post("/evaluate-cart", json=cart(PENS)).json()
+    again = client.post("/evaluate-cart", json=cart(PENS)).json()
+    assert first["decision"] == "captured"
+    assert again["decision"] == "refused"
+    assert any("possible retry" in x for x in again["reasons"])
+    assert client.get("/events").json()["spent_eur"] == 6.0
+
+
+def test_rejected_cart_can_be_retried(client):
+    r = client.post("/evaluate-cart", json=cart(HEADPHONES)).json()
+    client.post(f"/orders/{r['order_id']}/reject")
+    assert client.post("/evaluate-cart", json=cart(HEADPHONES)).json()["decision"] == "held"
+
+
+def test_velocity_holds_fourth_order_in_a_minute(client):
+    items = [{"name": f"Item {n}", "price_eur": 2.0, "category": "office supplies"} for n in range(4)]
+    decisions = [client.post("/evaluate-cart", json=cart(i)).json() for i in items]
+    assert [d["decision"] for d in decisions] == ["captured", "captured", "captured", "held"]
+    assert any("unusual pace" in x for x in decisions[3]["reasons"])
