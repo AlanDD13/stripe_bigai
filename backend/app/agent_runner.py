@@ -107,7 +107,8 @@ def _execute(request: str, run_id: str, agent_id: str) -> tuple[int, str, str]:
     """Run the agent once. Returns (exit_code, stdout, stderr). Raises subprocess.TimeoutExpired."""
     env = {**os.environ, "AGENT_RUN_ID": run_id, "AGENT_ID": agent_id, "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.run(
-        [sys.executable, str(AGENT_SCRIPT), request],
+        # "--" ends option parsing: a request like "-h" or "--dry-run buy pens" stays plain text.
+        [sys.executable, str(AGENT_SCRIPT), "--", request],
         cwd=str(ROOT),
         env=env,
         capture_output=True,
