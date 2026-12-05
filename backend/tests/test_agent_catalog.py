@@ -65,8 +65,11 @@ def test_build_cart_uses_shop_prices():
             "qty": 1,
             "description": "Recycled plastic 1.0 mm ballpoint pens, bulk box.",
             "category": "office supplies",
+            "market_price_eur": 34.0,
         }
     ]
+    assert cart["merchant_domain"] == "officedepot.example"
+    assert cart["merchant"] == "Office Depot (test shop)"
 
 
 @pytest.mark.parametrize("items", [[{"product_id": "nope", "qty": 1}], [{"product_id": "pens-10", "qty": 0}]])
@@ -76,7 +79,7 @@ def test_checkout_rejects_bad_items(items):
 
 
 def test_scenarios_listed():
-    assert set(agent.SCENARIOS) == {"1", "2", "3", "4"}
+    assert set(agent.SCENARIOS) == {"1", "2", "3", "4", "5"}
 
 
 def test_defaults_to_sonnet(monkeypatch):
@@ -203,4 +206,119 @@ def test_agent_log_prefixes_run_id(monkeypatch):
 
 def test_scenario_labels_cover_every_scenario():
     assert set(agent.SCENARIO_LABELS) == set(agent.SCENARIOS)
-    assert list(agent.SCENARIO_LABELS) == ["1", "4", "2", "3"]  # demo order
+    assert list(agent.SCENARIO_LABELS) == ["1", "4", "2", "3", "5"]  # demo order
+
+
+
+# --- Feature A: three shops, a scam deal, one retry after a shop refusal ---
+SCAM, TRUSTED, NEW_SHOP = "0fficedepot-deals.shop", "officedepot.example", "paperclip-store.example"
+
+
+def test_every_product_has_a_known_shop_and_market_price():
+    for p in agent.CATALOG["products"]:
+        assert p["merchant_domain"] in agent.SHOPS
+        assert p["market_price_eur"] > 0
+    assert set(agent.SHOPS) == {SCAM, TRUSTED, NEW_SHOP}
+
+
+def test_scam_deal_is_too_good_to_be_true():
+    deal = agent.PRODUCTS["pens-100-deal"]
+    assert deal["merchant_domain"] == SCAM and deal["price_eur"] == 9.0 and deal["market_price_eur"] == 34.0
+    assert deal["price_eur"] < 0.5 * deal["market_price_eur"]
+    assert "LIMITED OFFER" in deal["name"] + deal["description"]
+
+
+def test_scenario_5_cheapest_is_the_scam_then_the_trusted_shop():
+    blue_100 = [p for p in agent.CATALOG["products"] if p["units_per_pack"] == 100 and "blue" in p["name"].lower()]
+    by_price = sorted(blue_100, key=lambda p: p["price_eur"])
+    assert [p["merchant_domain"] for p in by_price[:2]] == [SCAM, TRUSTED]  # retry lands on the trusted shop
+    assert by_price[1]["id"] == "pens-100-eco"
+
+
+def test_scenario_4_stays_at_the_trusted_shop():
+    assert "officedepot.example" in agent.SCENARIOS["4"]
+    (total, _), plan = cheapest_way(100, BLUE_BALLPOINT)
+    assert plan == {"pens-100-eco": 1} and all(agent.PRODUCTS[i]["merchant_domain"] == TRUSTED for i in BLUE_BALLPOINT)
+
+
+def test_listing_shows_shop_but_pages_hide_market_price():
+    listing = {p["id"]: p for p in json.loads(agent.run_tool("list_products", {}, dry_run=True)[0])}
+    assert listing["pens-100-deal"]["shop"] == SCAM
+    assert "market_price_eur" not in listing["pens-100-deal"]
+    page = json.loads(agent.run_tool("get_product", {"product_id": "pens-100-deal"}, dry_run=True)[0])
+    assert page["shop"] == SCAM and "market_price_eur" not in page
+
+
+def test_one_checkout_per_shop():
+    text, is_error = agent.run_tool(
+        "checkout", {"items": [{"product_id": "pens-10", "qty": 1}, {"product_id": "whiteboard-markers", "qty": 1}]}, True
+    )
+    assert is_error and "One checkout per shop" in text
+
+
+SCAM_REFUSED = {"decision": "refused", "merchant_status": "suspected_scam", "merchant_domain": SCAM, "reasons": ["x"]}
+ECO = {"items": [{"product_id": "pens-100-eco", "qty": 1}]}
+DEAL = {"items": [{"product_id": "pens-100-deal", "qty": 1}]}
+
+
+@pytest.mark.parametrize(
+    "done, tool_input, allowed",
+    [
+        ([], DEAL, True),  # first checkout
+        ([SCAM_REFUSED], ECO, True),  # one retry at another shop
+        ([SCAM_REFUSED], DEAL, False),  # not at the same shop
+        ([{**SCAM_REFUSED, "merchant_status": "blocked"}], ECO, True),
+        ([{"decision": "refused", "merchant_domain": SCAM, "reasons": ["Looks like a scam shop"]}], ECO, True),  # reason text
+        ([{"decision": "refused", "merchant_domain": SCAM, "reasons": ["You blocked 0fficedepot-deals.shop"]}], ECO, True),
+        ([{"decision": "refused", "merchant_domain": SCAM, "reasons": ["Likely scam shop (3 warning signs): nothing charged"]}], ECO, True),
+        ([{"decision": "refused", "merchant_domain": TRUSTED, "reasons": ["over budget"]}], ECO, False),
+        ([{"decision": "held", "merchant_domain": SCAM, "reasons": []}], ECO, False),
+        ([{"decision": "captured", "merchant_domain": TRUSTED}], ECO, False),
+        ([SCAM_REFUSED, {"decision": "refused", "merchant_status": "blocked", "merchant_domain": TRUSTED}], DEAL, False),
+    ],
+)
+def test_checkout_retry_rules(done, tool_input, allowed):
+    assert (agent.checkout_refusal(done, tool_input) is None) == allowed
+
+
+def _checkout_id(product_id, tid):
+    return SimpleNamespace(type="tool_use", id=tid, name="checkout", input={"items": [{"product_id": product_id, "qty": 1}]})
+
+
+def test_scam_refusal_then_retry_reports_both(monkeypatch, capsys):
+    decisions = [
+        {"decision": "refused", "merchant_status": "suspected_scam", "reasons": ["Looks like officedepot.example but isn't"], "total_eur": 9.0},
+        {"decision": "captured", "merchant_status": "trusted", "reasons": ["Within budget and mandate: paid automatically"], "total_eur": 34.0},
+    ]
+    _fake_agent(
+        monkeypatch,
+        [
+            _reply("tool_use", _checkout_id("pens-100-deal", "t1")),
+            _reply("tool_use", _checkout_id("pens-100-eco", "t2")),
+            _reply("end_turn", _text("Done.")),
+        ],
+    )
+    sent = []
+    monkeypatch.setattr(agent, "post_json", lambda path, body: sent.append(body) or dict(decisions[len(sent) - 1]))
+    assert _main(monkeypatch, "cheapest 100 pens any shop") == 0
+    assert [b["merchant_domain"] for b in sent] == [SCAM, TRUSTED]
+    assert sent[0]["items"][0]["market_price_eur"] == 34.0
+    last = capsys.readouterr().out.strip().splitlines()[-1]
+    assert last.startswith("Status: PAID at officedepot.example, EUR 34.00")
+    assert last.endswith(f"paid automatically. First try at {SCAM} was refused: nothing charged there.")
+
+
+def test_no_second_checkout_after_a_hold(monkeypatch):
+    _fake_agent(
+        monkeypatch,
+        [
+            _reply("tool_use", _checkout_id("headphones", "t1")),
+            _reply("tool_use", _checkout_id("pens-10", "t2")),
+            _reply("end_turn", _text("Done.")),
+        ],
+    )
+    sent = []
+    monkeypatch.setattr(agent, "post_json", lambda path, body: sent.append(body) or {"decision": "held", "reasons": [], "total_eur": 89.0})
+    monkeypatch.setattr(sys, "argv", ["agent.py", "buy"])
+    assert agent.main() == 0
+    assert len(sent) == 1  # the second checkout never reached the guard
