@@ -1,0 +1,22 @@
+Use case: ui-mockup. Generate a high-fidelity desktop web application interface for SpendLock AI. OPTION C: PURCHASE LEDGER. Landscape approximately 1600x1000. Flat straight-on interface fills image, no laptop or phone mockup. A static design proposal using synthetic demonstration data.
+
+Inspiration: Uzbekistan Kapitalbank mobile app visual grammar only: sunflower yellow actions and selected segments, charcoal account areas, white rounded sections, clear banking numerals, compact transaction rows. Original SpendLock design; exclude Kapitalbank logo/name/slash motif, card artwork, bottom mobile nav and copied screens. Simple original outline lock mark.
+
+Fixed shared palette: yellow #FFD12B, charcoal #222320, page #F4F5F5, white #FFFFFF, neutral gray labels, green paid badges, amber held badge with explicit text, red only for blocked status. Humanist sans-serif, consistent 12-16px corners, thin separators, generous alignment, mostly flat surfaces. No gradients, illustrations, charts, fake payment cards, side navigation, decorative stats or launch buttons.
+
+COMPOSITION C: Compact information-dense banking workspace, distinct from a huge approval card or full-width dark budget band. A narrow yellow header 76px high contains 'SpendLock AI', 'Maria's studio', a 'Demo data' chip and right-aligned 'Connected'. Below it a modest white policy toolbar spans the page: 'Office supplies and coffee only. No electronics, no gift cards.', 'Auto-pay under EUR50', small outlined 'Edit policy' button.
+Main workspace below uses 62% left column for Maria's budget and purchase ledger, 38% right column for cart/activity; 32px gutters. No additional left sidebar.
+
+LEFT:
+At top a compact charcoal financial statement, about 140px high, with aligned white amounts 'Budget EUR200.00', 'Remaining EUR53.60', 'Paid EUR57.40', 'Reserved EUR89.00', plus small 'Budget used EUR146.40'. Correct values: paid 23.40+34=57.40, 89 held, remaining 53.60.
+Below heading 'Purchases' and a subtle small count '1 needs approval'. White purchase ledger, clear semantic column headings 'Purchase', 'Amount', 'Status'. First selected row: outlined headphone icon, 'Wireless headphones', merchant 'Cartoleria Navigli (test shop)', EUR89.00, pale amber 'Needs approval'. Expand this selected row inline across the ledger, without nested cards: reason 'Electronics are outside your mandate.', 'Above the EUR50 auto-pay limit.', secondary line 'EUR89.00 reserved. Payment awaits your decision.' Yellow 'Approve EUR89.00' button, secondary outlined 'Reject purchase'. This selected row and actions are the main visual focus.
+Next two compact rows separated by fine rules: 'Eco pens, 100 pack', EUR34.00, green 'Paid automatically'; 'Pens + coffee', EUR23.40, green 'Paid automatically'. Dates or times quiet.
+Under ledger, a calm one-line explanation 'Hard rules set the limits. AI can only make them stricter.' It is product explanation, not a marketing hero.
+Bottom secondary 'Reset demo' control.
+
+RIGHT:
+White selected-cart section: heading 'Selected cart', 'Wireless headphones', 'Quantity 1', 'Price EUR89.00', total EUR89.00. Small disclosure 'Product description'.
+Below an open activity list under 'Agent activity', times in one aligned column, source in another, message in third where space allows: '11:42 Agent — Cart submitted'; '11:42 Rules — Above auto-pay limit'; '11:42 Judge — Electronics need review'; '11:42 Stripe — EUR89.00 reserved'; '11:42 Human — Awaiting approval'. No invented progress bar or inferred model thinking.
+At the bottom a quiet separate bank row 'Bank balance EUR1,250.00' / 'Recorded sandbox response', then small readable mode tokens 'Stripe: test  |  Bank: fallback  |  AI: stub'. Bank number not giant. 'Refreshes every second' quiet footer.
+
+Make the interface genuinely different in topology and density while staying in exactly the same palette and component language. The ledger enables scanning several purchases, its expanded held row supplies the dramatic action. Beautiful and credible finance product UI, useful text, projector-readable, no extra invented controls or claims.
