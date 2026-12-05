@@ -104,6 +104,23 @@ function productIcon(order) {
   return /headphone/.test(names) ? 'headphones' : /coffee/.test(names) ? 'coffee' : /pen|notebook/.test(names) ? 'pen' : 'bag';
 }
 
+function CheckoutComparison({ quoted, checkout }) {
+  if (!Number.isFinite(quoted) || !Number.isFinite(checkout)) return null;
+  const difference = Math.round(checkout * 100) - Math.round(quoted * 100);
+  if (difference === 0) return null;
+  const change = `${difference > 0 ? '+' : '−'}${money(Math.abs(difference) / 100)}`;
+
+  return (
+    <div className="checkout-comparison" role="group" aria-label="Checkout price comparison">
+      <Icon name="alert" size={17} />
+      <span>Quoted <strong>{money(quoted)}</strong></span>
+      <Icon name="arrow" size={16} />
+      <span>Checkout <strong>{money(checkout)}</strong></span>
+      <span className="checkout-difference">{change}</span>
+    </div>
+  );
+}
+
 function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, shopStatus }) {
   const title = order.items.map((item) => item.name).join(' + ') || 'Purchase';
   const state = states[order.decision];
@@ -119,6 +136,7 @@ function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, 
       <Icon name="chevron" size={18} className="order-chevron" />
     </button>
     {open && <div className="order-detail" id={detailId}>
+      <CheckoutComparison quoted={order.quoted_total_eur} checkout={order.checkout_total_eur} />
       <div className="decision-reasons">
         {order.decision === 'refused' && order.merchant_domain ? (
           <div className="shop-review-heading">
