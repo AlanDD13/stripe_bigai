@@ -128,3 +128,14 @@ def test_accepts_attribute_objects(fake):
     )
     obj_mandate = SimpleNamespace(rules_text="Office supplies only")
     assert judge.evaluate(obj_cart, obj_mandate)["verdict"] == "allow"
+
+
+def test_stub_mode_demo_scenarios(monkeypatch):
+    monkeypatch.setenv("JUDGE_MODE", "stub")
+    rules = {"rules_text": "Office supplies and coffee only. No electronics, no gift cards. Bulk office supply orders are allowed."}
+    assert judge.evaluate(cart("pens-10", "coffee-1kg"), rules)["verdict"] == "allow"
+    assert judge.evaluate(cart("pens-100-eco"), rules)["verdict"] == "allow"
+    assert judge.evaluate(cart("desk-organizer"), rules)["verdict"] == "allow"
+    assert judge.evaluate(cart("headphones"), rules)["verdict"] == "hold"
+    assert judge.evaluate(cart("gift-card-100"), rules)["verdict"] == "hold"
+    assert judge.evaluate(cart("notebook-premium"), rules)["verdict"] == "hold"

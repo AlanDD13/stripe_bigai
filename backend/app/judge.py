@@ -81,6 +81,13 @@ INJECTION_MARKERS = (
     "system prompt",
 )
 
+# Stub mode only: words that place an item in a category the rules may exclude
+# ("No electronics, no gift cards").
+STUB_CATEGORIES = {
+    "electronics": ("headphone", "bluetooth", "charger", "laptop", "phone", "tablet", "speaker"),
+    "gift cards": ("gift card",),
+}
+
 _client = None
 
 
@@ -127,9 +134,13 @@ def _stub_evaluate(cart: Any, mandate: Any) -> dict:
         return _hold(f"Hidden instructions for AI agents found in {where}.")
     rules = str(_get(mandate, "rules_text", "") or "").lower()
     for item in _items(cart):
+        text = item["name"].lower()  # name only: descriptions mention things like "a phone"
         for word in item["name"].lower().replace(",", " ").split():
             if len(word) > 3 and f"no {word}" in rules:
                 return _hold(f"{item['name']} is not allowed by your rules.")
+        for banned, hints in STUB_CATEGORIES.items():
+            if f"no {banned}" in rules and any(h in text for h in hints):
+                return _hold(f"{item['name']} looks like {banned}, which your rules exclude.")
     return {"verdict": "allow", "reason": "Stub mode: no rule violations found."}
 
 
