@@ -138,7 +138,7 @@ def _fake_agent(monkeypatch, replies, decision=None):
     monkeypatch.setattr(agent.anthropic, "Anthropic", lambda *a, **k: client)
     monkeypatch.setattr(agent, "agent_log", lambda *a, **k: None)
     if decision is not None:
-        monkeypatch.setattr(agent, "post_json", lambda path, body: dict(decision))
+        monkeypatch.setattr(agent, "post_json", lambda path, body, **_: dict(decision))
 
 
 def _main(monkeypatch, *argv):
@@ -299,7 +299,7 @@ def test_scam_refusal_then_retry_reports_both(monkeypatch, capsys):
         ],
     )
     sent = []
-    monkeypatch.setattr(agent, "post_json", lambda path, body: sent.append(body) or dict(decisions[len(sent) - 1]))
+    monkeypatch.setattr(agent, "post_json", lambda path, body, **_: sent.append(body) or dict(decisions[len(sent) - 1]))
     assert _main(monkeypatch, "cheapest 100 pens any shop") == 0
     assert [b["merchant_domain"] for b in sent] == [SCAM, TRUSTED]
     assert sent[0]["items"][0]["market_price_eur"] == 34.0
@@ -318,7 +318,7 @@ def test_no_second_checkout_after_a_hold(monkeypatch):
         ],
     )
     sent = []
-    monkeypatch.setattr(agent, "post_json", lambda path, body: sent.append(body) or {"decision": "held", "reasons": [], "total_eur": 89.0})
+    monkeypatch.setattr(agent, "post_json", lambda path, body, **_: sent.append(body) or {"decision": "held", "reasons": [], "total_eur": 89.0})
     monkeypatch.setattr(sys, "argv", ["agent.py", "buy"])
     assert agent.main() == 0
     assert len(sent) == 1  # the second checkout never reached the guard
@@ -354,7 +354,7 @@ def test_checkout_sends_the_shop_quote_to_the_guard(monkeypatch):
     sent = []
     monkeypatch.setattr(agent, "agent_log", lambda *a, **k: None)
     monkeypatch.setattr(
-        agent, "post_json", lambda path, body: sent.append(body) or {"decision": "held", "reasons": ["x"], "total_eur": 34.5}
+        agent, "post_json", lambda path, body, **_: sent.append(body) or {"decision": "held", "reasons": ["x"], "total_eur": 34.5}
     )
     text, is_error = agent.run_tool("checkout", {"items": [{"product_id": "pens-100-eco-paperclip", "qty": 1}]}, False)
     assert not is_error
@@ -381,3 +381,38 @@ def test_food_and_cleaning_shops():
     assert cart["merchant_domain"] == "pizzeria-da-mario.example"
     with pytest.raises(ValueError, match="One checkout per shop"):
         agent.build_cart([{"product_id": "pizza-margherita-mario", "qty": 1}, {"product_id": "water-6-lunch", "qty": 1}])
+
+
+def test_checkout_sends_a_fresh_idempotency_key_per_attempt(monkeypatch):
+    keys = []
+    monkeypatch.setattr(agent, "post_json", lambda path, body, idempotency_key="": keys.append(idempotency_key)
+                        or {"decision": "captured", "reasons": [], "total_eur": 34.0})
+    for _ in range(2):
+        agent.run_tool("checkout", {"items": [{"product_id": "pens-100-eco", "qty": 1}]}, False)
+    assert len(keys) == 2 and all(keys) and keys[0] != keys[1]
+
+
+def test_post_json_retries_a_dropped_connection_once_with_the_same_key(monkeypatch):
+    import urllib.error
+    seen = []
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"decision": "captured"}'
+
+    def urlopen(req, timeout):
+        seen.append(req.headers.get("Idempotency-key"))
+        if len(seen) == 1:
+            raise urllib.error.URLError("connection reset")
+        return Resp()
+
+    monkeypatch.setattr(agent.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(agent.time, "sleep", lambda s: None)
+    assert agent.post_json("/evaluate-cart", {}, idempotency_key="k1") == {"decision": "captured"}
+    assert seen == ["k1", "k1"]

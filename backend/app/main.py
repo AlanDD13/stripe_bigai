@@ -3,8 +3,11 @@
 Decision order: hard rules -> AI judge (can only make it stricter) -> Stripe.
 Run: uvicorn app.main:app --reload --port 8000   (from backend/)
 """
+import hashlib
 import importlib
 import os
+import secrets
+import threading
 import time
 from contextlib import asynccontextmanager
 from typing import List, Optional
@@ -13,7 +16,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi import Depends, FastAPI, Header, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from . import checkout_check, judge, merchant_risk, obp_svc, rules, store, stripe_svc  # noqa: E402
@@ -71,8 +74,29 @@ def _seed_merchants() -> None:
 
 @asynccontextmanager
 async def lifespan(_app):
+    if store.load():
+        store.add_log("system", "State restored after restart")
     _seed()
     yield
+
+
+# One decision at a time: the budget check, the duplicate check and the reservation
+# happen as one step, so two concurrent carts cannot both spend the same budget.
+# Approve/reject take the same lock, so a held order changes state exactly once.
+_decision_lock = threading.RLock()
+
+
+def require_approver(x_approver_token: Optional[str] = Header(default=None)) -> None:
+    """Human-only routes. When APPROVER_TOKEN is set, the caller must present it.
+    The dashboard's dev proxy adds it server-side; the agent never has it."""
+    expected = os.getenv("APPROVER_TOKEN", "").strip()
+    if not expected:
+        return
+    if not x_approver_token or not secrets.compare_digest(x_approver_token, expected):
+        raise HTTPException(401, "Approver authentication required")
+
+
+HUMAN = [Depends(require_approver)]
 
 
 app = FastAPI(title="SpendLock AI", lifespan=lifespan)
@@ -127,7 +151,7 @@ def health() -> dict:
     return {"ok": True}
 
 
-@app.post("/mandate", response_model=Mandate)
+@app.post("/mandate", response_model=Mandate, dependencies=HUMAN)
 def set_mandate(m: Mandate) -> Mandate:
     store.set_mandate(m)
     buf = f", safety buffer €{m.min_balance_eur:.0f}" if m.min_balance_eur > 0 else ""
@@ -152,7 +176,25 @@ def balance(agent_id: str = DEFAULT_AGENT) -> Balance:
 
 
 @app.post("/evaluate-cart", response_model=EvaluateResponse)
-def evaluate_cart(cart: Cart) -> EvaluateResponse:
+def evaluate_cart(cart: Cart, idempotency_key: Optional[str] = Header(default=None)) -> EvaluateResponse:
+    """Idempotency-Key (optional): a retry with the same key and the same cart gets the
+    first answer back; no second order, no second payment."""
+    fingerprint = hashlib.sha256(cart.model_dump_json().encode()).hexdigest()
+    with _decision_lock:
+        if idempotency_key:
+            seen = store.idempotent.get(idempotency_key)
+            if seen is not None:
+                if seen["fingerprint"] != fingerprint:
+                    raise HTTPException(409, "Idempotency-Key was already used for a different cart")
+                store.add_log("system", f"Retry of {seen['response']['order_id']}: same answer, no new payment")
+                return EvaluateResponse.model_validate(seen["response"])
+        response = _evaluate(cart)
+        if idempotency_key:
+            store.remember(idempotency_key, fingerprint, response.model_dump(mode="json"))
+        return response
+
+
+def _evaluate(cart: Cart) -> EvaluateResponse:
     mandate = store.get_mandate(cart.agent_id)
     if mandate is None:
         raise HTTPException(404, f"No mandate for agent '{cart.agent_id}'")
@@ -210,12 +252,14 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
                 decision = Decision.held
 
     # 3. Money
+    order_id = store.new_order_id()
     pi_id = None
     if decision != Decision.refused:
         try:
             # Stripe always reserves the agent's quoted total, never checkout.total_eur.
             pi_id = stripe_svc.hold(
-                int(round(total * 100)), "eur", {"agent_id": cart.agent_id, "merchant": cart.merchant}
+                int(round(total * 100)), "eur",
+                {"agent_id": cart.agent_id, "merchant": cart.merchant, "order_id": order_id},
             )
             store.add_log("stripe", f"€{total:.2f} reserved ({pi_id})")
             if decision == Decision.captured:
@@ -230,7 +274,7 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
         reasons.append("Within budget and mandate: paid automatically")
 
     order = Order(
-        order_id=store.new_order_id(),
+        order_id=order_id,
         agent_id=cart.agent_id,
         merchant=cart.merchant,
         items=cart.items,
@@ -266,8 +310,13 @@ def _held_order(order_id: str) -> Order:
     return o
 
 
-@app.post("/orders/{order_id}/approve", response_model=Order)
+@app.post("/orders/{order_id}/approve", response_model=Order, dependencies=HUMAN)
 def approve(order_id: str) -> Order:
+    with _decision_lock:
+        return _approve(order_id)
+
+
+def _approve(order_id: str) -> Order:
     o = _held_order(order_id)
     try:
         stripe_svc.capture(o.payment_intent_id)
@@ -280,8 +329,13 @@ def approve(order_id: str) -> Order:
     return o
 
 
-@app.post("/orders/{order_id}/reject", response_model=Order)
+@app.post("/orders/{order_id}/reject", response_model=Order, dependencies=HUMAN)
 def reject(order_id: str) -> Order:
+    with _decision_lock:
+        return _reject(order_id)
+
+
+def _reject(order_id: str) -> Order:
     o = _held_order(order_id)
     try:
         stripe_svc.cancel(o.payment_intent_id)
@@ -332,7 +386,7 @@ def merchants() -> List[Merchant]:
     return list(store.merchants.values())
 
 
-@app.post("/merchants/{domain}/block", response_model=Merchant)
+@app.post("/merchants/{domain}/block", response_model=Merchant, dependencies=HUMAN)
 def block_merchant(domain: str) -> Merchant:
     d = _domain_arg(domain)
     m = store.set_merchant(d, "blocked", "human")
@@ -340,7 +394,7 @@ def block_merchant(domain: str) -> Merchant:
     return m
 
 
-@app.post("/merchants/{domain}/trust", response_model=Merchant)
+@app.post("/merchants/{domain}/trust", response_model=Merchant, dependencies=HUMAN)
 def trust_merchant(domain: str, force: bool = False) -> Merchant:
     d = _domain_arg(domain)
     cur = store.merchants.get(d)
@@ -351,7 +405,42 @@ def trust_merchant(domain: str, force: bool = False) -> Merchant:
     return m
 
 
-@app.post("/reset")
+# What each SpendLock decision means for the Stripe PaymentIntent behind it.
+_EXPECTED_PI = {
+    Decision.captured: "succeeded",
+    Decision.approved: "succeeded",
+    Decision.held: "requires_capture",
+    Decision.rejected: "canceled",
+}
+
+
+@app.get("/reconcile")
+def reconcile(agent_id: Optional[str] = None) -> dict:
+    """Compare every order with its PaymentIntent in Stripe. Read-only."""
+    rows = []
+    for o in sorted(store.orders.values(), key=lambda o: o.created_at):
+        if agent_id and o.agent_id != agent_id:
+            continue
+        expected = _EXPECTED_PI.get(o.decision)
+        if o.payment_intent_id is None:
+            status = "none" if expected is None else "missing"
+            rows.append({"order_id": o.order_id, "decision": o.decision.value, "payment_intent_id": None,
+                         "expected": expected, "stripe_status": None, "ok": expected is None, "detail": status})
+            continue
+        try:
+            actual = stripe_svc.status(o.payment_intent_id)
+            detail = None
+        except Exception as e:
+            actual, detail = None, f"lookup failed ({type(e).__name__})"
+        ok = actual is None and detail is None or actual == expected
+        rows.append({"order_id": o.order_id, "decision": o.decision.value, "payment_intent_id": o.payment_intent_id,
+                     "expected": expected, "stripe_status": actual, "ok": bool(ok),
+                     "detail": detail or ("not checked (stub payment)" if actual is None else None)})
+    mismatches = [r for r in rows if not r["ok"]]
+    return {"ok": not mismatches, "checked": len(rows), "mismatches": mismatches, "orders": rows}
+
+
+@app.post("/reset", dependencies=HUMAN)
 def reset() -> dict:
     """Demo helper: release every held reservation, wipe state, reload the default mandate."""
     failed = []

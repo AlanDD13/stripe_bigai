@@ -86,7 +86,7 @@ Pricing is a **hypothesis, not a validated model**: a per-agent subscription, or
 - **Banking:** Open Bank Project sandbox (DirectLogin) for the live balance and the payment history behind "trusted shops", with a recorded fallback.
 - **AI:** Claude for the policy judge (structured JSON output) and the tool-calling shopping agent, launched from the dashboard.
 - **Frontend:** Vite + React. A browser pitch at `/pitch` and the dashboard at `/`. It polls `/events` every second and shows live/stub badges for Stripe, OBP and AI, so it never overclaims.
-- **Tests:** 158 backend tests (pytest) and 17 browser tests (Playwright).
+- **Tests:** 175 backend tests (pytest) and 17 browser tests (Playwright).
 
 ### Run locally
 
@@ -104,23 +104,30 @@ Without keys, everything runs in **stub** mode (`STRIPE_MODE`, `OBP_MODE`, `JUDG
 | --- | --- |
 | `POST /mandate` · `GET /mandate/{agent_id}` | Budget, auto-pay limit, safety buffer and rules text for an agent |
 | `POST /evaluate-cart` | The agent asks to pay → `captured` / `held` / `refused`, with reasons, shop status and warning signs. An optional `checkout` block carries what the shop's checkout page asks for. |
-| `POST /orders/{id}/approve` · `/reject` | Human decision on a held order (capture / cancel). 502 keeps it held if Stripe fails. |
+| `POST /orders/{id}/approve` · `/reject` | Human decision on a held order (capture / cancel). Needs the approver token. 502 keeps it held if Stripe fails. |
 | `GET /merchants` · `POST /merchants/{domain}/block` · `/trust` | Shops: trusted (policy, bank history or you), blocked, or flagged as a likely scam. Trusting a flagged shop needs `?force=true`. |
 | `GET /agent/scenarios` · `POST /agent/run` | Example requests, and launching the shopping agent from the dashboard |
 | `POST /agent-log` | The agent reports browse and compare steps to the dashboard |
 | `GET /events` | Policy, balance, budget used, orders, shops, agent run, log and live/stub `modes` |
 | `GET /balance` | OBP balance |
+| `GET /reconcile` | Each order vs its Stripe PaymentIntent status, with mismatches |
 | `POST /reset` | Releases held reservations, then clears the demo state |
 
 Interactive API docs: `http://localhost:8000/docs`.
 
-### Limits of this MVP
+### Hardening in this build
 
-This is a sandbox MVP. Production would need:
-- **authenticated approvals and policy changes** (the demo API has no auth)
-- **durable, atomic reservations**: state is in memory, and the budget check and the reservation are not one atomic step
-- **payment reconciliation**, and idempotency per logical purchase (today a repeated cart is caught by the 60-second duplicate rule, not by the Stripe idempotency key)
-- **one funding source**: the OBP balance is a read-only snapshot, and the Stripe test card (`pm_card_visa`) is not linked to the OBP account; OBP informs the decision, Stripe authorizes and captures
+- **Approver auth:** approve, reject, policy, shop trust/block and reset need `X-Approver-Token` when `APPROVER_TOKEN` is set. The dashboard's dev proxy adds it server-side, so it never reaches browser code; the agent calls the API directly without it and gets **401** if it tries to approve its own purchase.
+- **Atomic decisions:** the budget check, the duplicate check and the Stripe reservation run as one step under a lock, so concurrent carts cannot overspend (six parallel €60 carts on a €200 budget: exactly three reserved).
+- **Idempotent purchases:** `/evaluate-cart` accepts an `Idempotency-Key`; a retry with the same key and cart gets the first answer, with no second order or payment. The agent sends a fresh key per checkout and retries a dropped connection once with the same key. Stripe's own idempotency key is tied to the SpendLock order.
+- **Durable state:** set `STATE_FILE` and orders, holds, shops and the log survive a crash or restart (written atomically after every change).
+- **Reconciliation:** `GET /reconcile` compares every order with its PaymentIntent status in Stripe and lists mismatches.
+
+### Remaining limits
+
+- The approver token is a shared secret for the demo, not per-user login; production needs real user auth (SSO) and roles.
+- The decision lock is per process; several API instances would need a database transaction or a distributed lock.
+- **One funding source:** the OBP balance is a read-only snapshot, and the Stripe test card (`pm_card_visa`) is not linked to the OBP account. OBP informs the decision; Stripe authorizes and captures.
 
 ### Safety
 

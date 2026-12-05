@@ -56,8 +56,8 @@
 ---
 
 ### Slide 5: Roadmap
-- **Production hardening first:** authenticated approvals and policy changes, durable atomic reservations, payment reconciliation, idempotency per logical purchase.
-- **Then:** single-use Stripe Issuing cards per approved cart (the path to control purchases at unrelated merchants), Stripe Shared Payment Tokens, push approvals, per-category budgets, signed agent identities.
+- **Already built today:** approver-only routes (the agent gets 401 if it tries to approve itself), atomic decisions, idempotent purchases, crash-safe state, Stripe reconciliation.
+- **Next:** single-use Stripe Issuing cards per approved cart (the path to control purchases at unrelated merchants), Stripe Shared Payment Tokens, push approvals, per-category budgets, signed agent identities.
 
 ---
 
@@ -77,7 +77,8 @@ If time is short, keep the scam-shop story (Block this shop) and drop the HDMI c
 
 ## Q&A answers
 
-- **"Is this production-ready?"** *"This is a sandbox MVP; production hardening requires authenticated approvals, durable atomic reservations and payment reconciliation."*
+- **"Is this production-ready?"** *"It is a sandbox MVP, but the money paths are hardened: only an approver can approve, decisions are atomic so parallel carts can't overspend, retries are idempotent, state survives a crash, and we reconcile every order against Stripe. Next is real user login and one funding source."*
+- **"Can the agent approve its own purchase?"** *"No. Approval routes need an approver token that only the dashboard's server holds; the agent gets a 401."*
 - **"Does Claude catch the injection?"** *"A deterministic text filter catches known phrases first. Claude checks the cart against Maria's rules, and the mouse and the cable show that part."*
 - **"Is the Stripe card backed by the OBP account?"** *"No. In the demo OBP informs the decision and Stripe authorizes a test card. In production both would be the same funding source, for example through Stripe Issuing."*
 - **"How does a neobank control purchases at unrelated merchants?"** *"Today the platform must run the checkout. Single-use Issuing cards per approved cart is the next step for that."*

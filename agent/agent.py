@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import uuid
+import time
 import os
 import sys
 import urllib.error
@@ -239,15 +241,25 @@ def checkout_page(items: list[dict], cart: dict) -> dict:
     }
 
 
-def post_json(path: str, body: dict) -> dict:
-    req = urllib.request.Request(
-        f"{BACKEND_URL}{path}",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def post_json(path: str, body: dict, idempotency_key: str = "") -> dict:
+    """POST JSON. With an idempotency key, a dropped connection is retried once with
+    the same key, so SpendLock answers the retry without a second payment."""
+    headers = {"Content-Type": "application/json"}
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
+    data = json.dumps(body).encode("utf-8")
+    attempts = 2 if idempotency_key else 1
+    for attempt in range(attempts):
+        req = urllib.request.Request(f"{BACKEND_URL}{path}", data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError:
+            raise  # the backend answered: not a network problem, do not retry
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(1)
 
 
 def agent_log(message: str, dry_run: bool = False) -> None:
@@ -305,7 +317,8 @@ def run_tool(name: str, tool_input: dict, dry_run: bool) -> tuple[str, bool]:
             print("\n[agent] cart sent to SpendLock:\n" + json.dumps(cart, ensure_ascii=False, indent=2))
             if dry_run:
                 return json.dumps({"decision": "dry_run", "reasons": ["Backend not called (--dry-run)."]}), False
-            result = post_json("/evaluate-cart", cart)
+            # One key per checkout attempt: a network retry of it cannot pay twice.
+            result = post_json("/evaluate-cart", cart, idempotency_key=f"{AGENT_ID}-{uuid.uuid4().hex}")
             result.setdefault("merchant_domain", cart["merchant_domain"])
             result["status_for_user"] = status_line(result, cart["merchant_domain"])
             print("[agent] SpendLock decision:\n" + json.dumps(result, ensure_ascii=False, indent=2))

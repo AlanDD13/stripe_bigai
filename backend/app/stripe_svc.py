@@ -37,11 +37,25 @@ def hold(amount_cents: int, currency: str, metadata: dict) -> str:
         confirm=True,
         automatic_payment_methods={"enabled": True, "allow_redirects": "never"},
         api_key=key,
-        idempotency_key=f"spendlock-hold-{uuid.uuid4().hex}",
+        # One key per SpendLock order: a network retry of this call cannot authorize twice.
+        idempotency_key=f"spendlock-hold-{metadata.get('order_id') or uuid.uuid4().hex}",
     )
     if intent.livemode or intent.status != "requires_capture":
         raise RuntimeError("Stripe did not return an uncaptured test PaymentIntent")
     return intent.id
+
+
+def status(pi_id: str) -> Optional[str]:
+    """The PaymentIntent's current status in Stripe, or None for a stub payment."""
+    if pi_id.startswith("pi_stub_"):
+        return None
+    key = _test_key()
+    if key is None:
+        raise RuntimeError("A Stripe test key is required to read this PaymentIntent")
+    intent = stripe.PaymentIntent.retrieve(pi_id, api_key=key)
+    if intent.livemode:
+        raise RuntimeError("Live PaymentIntents are not supported")
+    return intent.status
 
 
 def capture(pi_id: str) -> str:

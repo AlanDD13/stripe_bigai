@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
 const api = 'http://127.0.0.1:8011';
+// Test setup acts as the approver; the dashboard itself gets the token from the dev proxy.
+const approver = { 'X-Approver-Token': 'playwright-approver' };
 
 async function submitCart(request, { merchant, domain, name, price, marketPrice }) {
   const response = await request.post(`${api}/evaluate-cart`, { data: {
@@ -12,7 +14,7 @@ async function submitCart(request, { merchant, domain, name, price, marketPrice 
   return response.json();
 }
 
-test.beforeEach(async ({ request }) => { expect((await request.post(`${api}/reset`)).ok()).toBeTruthy(); });
+test.beforeEach(async ({ request }) => { expect((await request.post(`${api}/reset`, { headers: approver })).ok()).toBeTruthy(); });
 
 test('suspected scam shows the backend warnings and can be blocked for future orders', async ({ page, request }) => {
   const shop = { merchant: 'Office Depot Deals', domain: '0fficedepot-deals.shop', name: '100 blue pens', price: 9, marketPrice: 34 };
