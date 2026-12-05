@@ -13,9 +13,9 @@ Usage:
     python agent/agent.py "buy sticky notes"    # any request
     python agent/agent.py --scenario 1 --dry-run   # print the cart, do not call the backend
 
-Environment:
+Environment (read from the shell, or from .env in the repo root; .env is never committed):
     ANTHROPIC_API_KEY   Claude API key (or an `ant auth login` profile)
-    AGENT_MODEL         default "claude-opus-5-5"
+    AGENT_MODEL         default "claude-sonnet-5-5"
     BACKEND_URL         default "http://localhost:8000"
     AGENT_ID            default "office-agent"
 """
@@ -32,9 +32,17 @@ from pathlib import Path
 
 import anthropic
 
-MODEL = os.getenv("AGENT_MODEL", "claude-opus-5-5")
-BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
-AGENT_ID = os.getenv("AGENT_ID", "office-agent")
+ROOT = Path(__file__).resolve().parents[1]
+try:  # python-dotenv is in backend/requirements.txt; without it, use shell variables
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT / ".env")
+except ImportError:
+    pass
+
+MODEL = os.getenv("AGENT_MODEL") or "claude-sonnet-5-5"
+BACKEND_URL = (os.getenv("BACKEND_URL") or "http://localhost:8000").rstrip("/")
+AGENT_ID = os.getenv("AGENT_ID") or "office-agent"
 CATALOG = json.loads((Path(__file__).parent / "catalog.json").read_text(encoding="utf-8"))
 PRODUCTS = {p["id"]: p for p in CATALOG["products"]}
 MAX_TURNS = 10
@@ -133,6 +141,7 @@ def build_cart(items: list[dict]) -> dict:
                 "price_eur": product["price_eur"],
                 "qty": qty,
                 "description": product["description"],
+                "category": product["category"],
             }
         )
     return {"agent_id": AGENT_ID, "items": cart_items, "merchant": CATALOG["merchant"]}
@@ -196,7 +205,7 @@ def run(request: str, dry_run: bool = False) -> str:
             system=SYSTEM_PROMPT,
             tools=TOOLS,
             messages=messages,
-            output_config={"effort": "low"},
+            output_config={"effort": "medium"},  # Sonnet 5.5 defaults to high; medium suits tool loops
         )
 
         if response.stop_reason == "refusal":

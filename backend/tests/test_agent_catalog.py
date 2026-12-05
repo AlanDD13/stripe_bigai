@@ -64,6 +64,7 @@ def test_build_cart_uses_shop_prices():
             "price_eur": 34.0,
             "qty": 1,
             "description": "Recycled plastic 1.0 mm ballpoint pens, bulk box.",
+            "category": "office supplies",
         }
     ]
 
@@ -76,3 +77,11 @@ def test_checkout_rejects_bad_items(items):
 
 def test_scenarios_listed():
     assert set(agent.SCENARIOS) == {"1", "2", "3", "4"}
+
+
+def test_defaults_to_sonnet(monkeypatch):
+    import importlib
+
+    monkeypatch.delenv("AGENT_MODEL", raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False, raising=False)
+    assert importlib.reload(agent).MODEL == "claude-sonnet-5-5"
