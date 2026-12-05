@@ -32,7 +32,7 @@ DEFAULT_AGENT = "office-agent"
 def _seed() -> None:
     if store.get_mandate(DEFAULT_AGENT) is None:
         store.set_mandate(Mandate())
-        store.add_log("system", "Default mandate loaded: €100 budget, auto-pay under €30")
+        store.add_log("system", "Default mandate loaded: €200 budget, auto-pay under €50")
 
 
 @asynccontextmanager

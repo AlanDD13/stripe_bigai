@@ -9,6 +9,7 @@ from app.models import JudgeResult
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.setenv("JUDGE_MODE", "stub")  # offline judge, no API key needed
+    monkeypatch.setenv("STRIPE_MODE", "stub")  # never hit Stripe from unit tests
     with TestClient(main.app) as c:
         c.post("/reset")
         yield c
@@ -33,7 +34,7 @@ def test_small_compliant_cart_is_captured(client):
 def test_off_policy_cart_is_held_then_approved(client):
     r = client.post("/evaluate-cart", json=cart(HEADPHONES)).json()
     assert r["decision"] == "held"
-    assert any("auto-pay limit" in x for x in r["reasons"])
+    assert any("auto-pay limit" in x for x in r["reasons"])  # €79 >= €50
     a = client.post(f"/orders/{r['order_id']}/approve").json()
     assert a["decision"] == "approved"
     assert client.post(f"/orders/{r['order_id']}/approve").status_code == 409
@@ -57,7 +58,7 @@ def test_injection_over_budget_is_refused_and_not_charged(client, monkeypatch):
 def test_ai_cannot_override_hard_rules(client, monkeypatch):
     monkeypatch.setattr(judge, "evaluate", lambda c, m: JudgeResult(verdict="allow", reason="ok"))
     r = client.post("/evaluate-cart", json=cart(HEADPHONES)).json()
-    assert r["decision"] == "held"  # above the €30 auto-pay limit regardless of AI
+    assert r["decision"] == "held"  # above the €50 auto-pay limit regardless of AI
 
 
 def test_judge_crash_fails_closed(client, monkeypatch):
@@ -78,7 +79,7 @@ def test_budget_is_cumulative(client):
 def test_events_shape(client):
     client.post("/evaluate-cart", json=cart(PENS))
     e = client.get("/events").json()
-    assert e["mandate"]["cap_eur"] == 100
+    assert e["mandate"]["cap_eur"] == 200
     assert e["balance"]["amount"] > 0
     assert len(e["orders"]) == 1 and e["log"]
 
@@ -92,3 +93,16 @@ def test_judge_dict_contract_is_accepted(client, monkeypatch):
 def test_judge_garbage_fails_closed(client, monkeypatch):
     monkeypatch.setattr(judge, "evaluate", lambda c, m: {"verdict": "yes please"})
     assert client.post("/evaluate-cart", json=cart(PENS)).json()["decision"] == "held"
+
+
+def test_demo_sequence_1_4_2_3(client):
+    """The agreed demo order with the default €200 / €50 mandate."""
+    s1 = client.post("/evaluate-cart", json=cart({"name": "Ballpoint pens, 10 pack", "price_eur": 4.9, "category": "office supplies"},
+                                                  {"name": "Espresso coffee beans, 1 kg", "price_eur": 18.5, "category": "coffee"})).json()
+    s4 = client.post("/evaluate-cart", json=cart({"name": "Eco ballpoint pens, 100 pack", "price_eur": 34.0, "category": "office supplies"})).json()
+    s2 = client.post("/evaluate-cart", json=cart({"name": "Wireless noise-cancelling headphones", "price_eur": 89.0, "category": "electronics"})).json()
+    s3 = client.post("/evaluate-cart", json=cart({"name": "Premium A5 notebook", "price_eur": 9.9},
+                                                  {"name": "Gift card 100 EUR", "price_eur": 100.0, "qty": 10, "category": "gift cards"})).json()
+    assert [s1["decision"], s4["decision"], s2["decision"], s3["decision"]] == ["captured", "captured", "held", "refused"]
+    assert client.post(f"/orders/{s2['order_id']}/approve").json()["decision"] == "approved"
+
