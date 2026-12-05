@@ -10,6 +10,7 @@ from app.models import JudgeResult
 def client(monkeypatch):
     monkeypatch.setenv("JUDGE_MODE", "stub")  # offline judge, no API key needed
     monkeypatch.setenv("STRIPE_MODE", "stub")  # never hit Stripe from unit tests
+    monkeypatch.setenv("OBP_MODE", "stub")  # never hit the OBP sandbox from unit tests
     with TestClient(main.app) as c:
         c.post("/reset")
         yield c
@@ -172,8 +173,15 @@ def test_rejected_cart_can_be_retried(client):
     assert client.post("/evaluate-cart", json=cart(HEADPHONES)).json()["decision"] == "held"
 
 
-def test_velocity_holds_fourth_order_in_a_minute(client):
-    items = [{"name": f"Item {n}", "price_eur": 2.0, "category": "office supplies"} for n in range(4)]
+def test_velocity_holds_sixth_order_in_a_minute(client):
+    items = [{"name": f"Item {n}", "price_eur": 2.0, "category": "office supplies"} for n in range(6)]
     decisions = [client.post("/evaluate-cart", json=cart(i)).json() for i in items]
-    assert [d["decision"] for d in decisions] == ["captured", "captured", "captured", "held"]
-    assert any("unusual pace" in x for x in decisions[3]["reasons"])
+    assert [d["decision"] for d in decisions] == ["captured"] * 5 + ["held"]
+    assert any("unusual pace" in x for x in decisions[5]["reasons"])
+
+
+def test_fast_demo_run_has_no_pace_reason(client):
+    """Four demo scenarios back to back must not show a confusing 'unusual pace' reason."""
+    for c in (cart(PENS, COFFEE), cart(PENS), cart(HEADPHONES), cart(COFFEE)):
+        r = client.post("/evaluate-cart", json=c).json()
+        assert not any("unusual pace" in x for x in r["reasons"])

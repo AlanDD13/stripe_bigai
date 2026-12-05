@@ -28,7 +28,7 @@ flowchart LR
 
 | Step | What it checks | Can it approve? |
 | --- | --- | --- |
-| **Hard rules** (`rules.py`, no AI) | Bank balance (OBP), remaining budget, auto-pay limit, the same cart again within 60 s, more than 3 orders a minute | It decides refuse / hold |
+| **Hard rules** (`rules.py`, no AI) | Bank balance (OBP), remaining budget, auto-pay limit, the same cart again within 60 s, more than 5 orders a minute | It decides refuse / hold |
 | **AI judge** (`judge.py`, Claude) | Does the cart match the rules text, e.g. *"office supplies and coffee only"*? Hidden instructions in product text? | **No.** It can only move a cart to *held*. If it errors or times out, the cart is held. |
 | **Stripe** (`stripe_svc.py`) | Reserves the exact amount with a manual-capture PaymentIntent | Captures right away if allowed, otherwise waits for the human |
 
