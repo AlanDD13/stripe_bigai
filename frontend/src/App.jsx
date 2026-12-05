@@ -103,6 +103,23 @@ function productIcon(order) {
   return /headphone/.test(names) ? 'headphones' : /coffee/.test(names) ? 'coffee' : /pen|notebook/.test(names) ? 'pen' : 'bag';
 }
 
+function CheckoutComparison({ quoted, checkout }) {
+  if (!Number.isFinite(quoted) || !Number.isFinite(checkout)) return null;
+  const difference = Math.round(checkout * 100) - Math.round(quoted * 100);
+  if (difference === 0) return null;
+  const change = `${difference > 0 ? '+' : '−'}${money(Math.abs(difference) / 100)}`;
+
+  return (
+    <div className="checkout-comparison" role="group" aria-label="Checkout price comparison">
+      <Icon name="alert" size={17} />
+      <span>Quoted <strong>{money(quoted)}</strong></span>
+      <Icon name="arrow" size={16} />
+      <span>Checkout <strong>{money(checkout)}</strong></span>
+      <span className="checkout-difference">{change}</span>
+    </div>
+  );
+}
+
 function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest }) {
   const title = order.items.map((item) => item.name).join(' + ') || 'Purchase';
   const state = states[order.decision];
@@ -116,6 +133,7 @@ function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest }
       <Icon name="chevron" size={18} className="order-chevron" />
     </button>
     {open && <div className="order-detail" id={detailId}>
+      <CheckoutComparison quoted={order.quoted_total_eur} checkout={order.checkout_total_eur} />
       <div className="decision-reasons"><h3>{order.decision === 'held' ? 'Why it needs you' : 'Decision details'}</h3>{order.reasons.length ? <ul>{order.reasons.map((reason, i) => <li key={`${i}-${reason}`}>{reason}</li>)}</ul> : <p>{state?.label || order.decision}</p>}</div>
       {order.decision === 'held' && <><p className="reservation-note"><Icon name="lock" size={15} />{money(order.total_eur)} reserved. Approve to complete payment, or reject to release it.</p><div className="decision-actions"><button className="button primary" disabled={disabled} onClick={() => mutate(`approve-${order.order_id}`, `/orders/${encodeURIComponent(order.order_id)}/approve`, undefined, `Approved: ${money(order.total_eur)} payment completed.`)}>{pending === `approve-${order.order_id}` ? 'Approving…' : `Approve ${money(order.total_eur)}`}<Icon name="arrow" size={17} /></button><button className="button secondary" disabled={disabled} onClick={() => mutate(`reject-${order.order_id}`, `/orders/${encodeURIComponent(order.order_id)}/reject`, undefined, 'Purchase rejected. Reservation released.')}>{pending === `reject-${order.order_id}` ? 'Rejecting…' : 'Reject purchase'}</button></div></>}
       {order.decision === 'approved' && <p className="outcome-note"><Icon name="check" size={16} />You approved this purchase. Payment completed.</p>}
