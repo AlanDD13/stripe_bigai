@@ -200,9 +200,12 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
             decision = Decision.held
             reasons.append("Policy check unavailable, needs review")
     else:
-        store.add_log("judge", f"{verdict.verdict}: {verdict.reason}")
+        # The phrase filter is deterministic code, so it is logged as a rule, not as the AI.
+        by_filter = verdict.reason.startswith(judge.TEXT_FILTER)
+        store.add_log("rules" if by_filter else "judge", f"{verdict.verdict}: {verdict.reason}")
         if verdict.verdict == "hold":
-            reasons.append(verdict.reason if decision != Decision.refused else f"AI check also flagged: {verdict.reason}")
+            also = "Also flagged" if by_filter else "AI check also flagged"
+            reasons.append(verdict.reason if decision != Decision.refused else f"{also}: {verdict.reason}")
             if decision != Decision.refused:
                 decision = Decision.held
 

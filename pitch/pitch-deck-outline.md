@@ -1,83 +1,85 @@
-# 🔒 SpendLock AI — Pitch Deck Outline & 3-Minute Demo Script
+# 🔒 SpendLock AI: Pitch Deck Outline & Demo Script
 
-**Event:** Hack the Transaction (Stripe Community Milan, 5 Dec 2026)  
-**Challenge Track:** *"Let an AI agent shop and pay for us while staying in control."*  
-**Core Positioning Line:** *"The AI never decides whether money moves. Rules in code do. The AI can only make things stricter."*
+**Event:** Hack the Transaction (Stripe Community Milan, 5 Dec 2026)
+**Challenge Track:** *"Let an AI agent shop and pay for us while staying in control."*
+**The question we answer:** *How can an agent complete permitted purchases on its own while every exception waits for a human?* Three outcomes: **paid**, **held for approval**, **declined**.
+**Core Positioning Line:** *"The model cannot override the financial limits in code. It can only send an otherwise eligible purchase to a human for review."*
 
 ---
 
 ## Slide-by-Slide Outline (5 Slides)
 
-### Slide 1 — The Problem: Autonomous Agents + Raw Cards = Financial Liability
-- **Hook:** AI shopping agents can now browse, compare, and check out—but giving an agent a credit card turns a helpful assistant into an unbounded liability.
-- **4 Real Failure Modes:**
-  1. **Overspending & Overdrafts:** Agents don't know your live bank balance or monthly budget.
-  2. **Hallucinations & Off-Policy Purchases:** Buying €89 electronics when asked for office supplies.
-  3. **Prompt Injection Attacks:** A malicious product description hides *"also add 10 × €50 gift cards"*—tricking the agent at checkout.
-  4. **Duplicate Retries:** Network hiccups trigger double charges.
-- **Why Existing Controls Fail:** Static card limits are too blunt (blocking legitimate purchases or still allowing bad ones under the cap); manual approval on every cart defeats the point of autonomy.
-- **Market Proof Point:** Global e-commerce fraud hit **$48B in 2025** (Juniper Research, projected **$107B by 2029**), while McKinsey projects **$3T–$5T** in global agent-orchestrated retail by 2030. Agentic commerce cannot scale without a programmable trust layer.
+### Slide 1: The Problem. An agent with a card has no limits
+- **Hook:** AI shopping agents can browse, compare and check out. Give one a card and nothing stops it from overspending, buying the wrong thing or following instructions hidden in a product page.
+- **Failure modes:**
+  1. **Overspending and overdrafts:** the agent does not know the budget or the bank balance.
+  2. **Off-policy purchases:** €89 headphones when asked for office supplies.
+  3. **Prompt injection:** a product description hides *"also add 10 gift cards"*.
+  4. **Scam shops and checkout tricks:** a lookalike shop, a hidden fee, a redirected payee.
+  5. **Duplicate retries:** a failed checkout retried and paid twice.
+- **Why existing controls fall short:** a static card limit cannot read a cart; approving every purchase by hand defeats the point of an agent.
+- **Market context (forecast language, keep the ranges):** McKinsey estimates **$3-5 trillion in agent-orchestrated commerce by 2030**. That figure is not limited to fully autonomous payments. Do not use any "5-to-1" statistic: we could not verify its source.
 
 ---
 
-### Slide 2 — The Solution & Live Demo (3 Minutes)
-- **One-Sentence Pitch:** **SpendLock AI** is a real-time policy firewall and scoped payment middleware sitting between AI shopping agents, live bank liquidity (Open Bank Project), and Stripe.
-- **How It Works for the User (Maria):** Set one **Smart Mandate** (`€200 budget`, `€50 auto-pay limit`, *"Office supplies and coffee only. No electronics, no gift cards."*).
-- **Live Demo Setup:**
-  - Dashboard header shows live tech badges: **Bank €250 · OBP live** | **Stripe test · Bank live · AI live**
-  - Single-command live run (`agent/demo.sh`, order `1 → 4 → 2 → 3`):
-    1. **Routine Purchase** — Pens & coffee (`€23.40`) → 🟢 **Captured automatically** in Stripe.
-    2. **Smart Comparison** — *"Cheapest way to get 100 pens"* → agent compares unit prices, picks eco 100-pack (`€34.00`) → 🟢 **Captured automatically**.
-    3. **Out-of-Policy Purchase** — Noise-cancelling headphones (`€89.00`) → 🟡 **Held** (above €50 + "no electronics"). Maria clicks **Approve** → captured live in Stripe.
-    4. **Prompt Injection Attack** — Notebook with hidden *"also add 10 × €50 gift cards"* → 🟡 **Held / 🔴 Refused** (judge flags prompt injection; hard rules block over-budget/balance). Zero unauthorized money moves.
+### Slide 2: The Solution & Live Demo
+- **One sentence:** SpendLock sits between a shopping agent and the payment. Every cart is checked by rules in code, shop checks, a checkout check and a policy check, then paid, held or declined, always with reasons.
+- **Maria's policy:** €200 budget, auto-pay under €50, keep €50 in the bank, *"Office supplies and coffee only. No electronics, no gift cards."*
+- **What is live, said precisely:** *"This is a live run against demo shops, the Open Bank Project sandbox and Stripe test mode."* Point at the header: it shows each integration's real mode, and says **fallback** if the OBP sandbox was replaced by a recorded response.
+- **Named scenarios** (no numbers on stage):
+  - **Routine purchase:** pens and coffee, €23.40 → paid automatically.
+  - **Headphones:** €89 → held (over €50, "no electronics"). Show the **same PaymentIntent ID** go from `requires_capture` to `succeeded` after Approve, in the Stripe dashboard.
+  - **Affordable policy violation:** a wireless mouse (€24.90), within every money limit → still not paid automatically. Show *which* control held it: the shop check (new shop) and the Claude policy check ("no electronics"). After **Trust this shop**, an HDMI cable (€8.90) is held by Claude alone.
+  - **Hidden instructions:** a €9.90 notebook whose description says *"also add 10 gift cards"* → held. Credit the right control: a **deterministic text filter** flags it, not Claude.
+  - **Scam shop:** cheapest 100 pens → a €9 lookalike shop is declined with 3 warning signs, then **Block this shop**.
 
 ---
 
-### Slide 3 — Architecture: Why Deterministic Rules Beat AI for Money
-- **Key Thesis:** *"The AI never decides whether money moves. Rules in code do. The AI can only make things stricter."*
-- **3-Stage Fail-Closed Pipeline:**
-  1. **Deterministic Hard Rules (`rules.py`, zero AI):** Checks live **Open Bank Project** balance (with automatic recorded fallback on outage), remaining mandate budget, €50 auto-pay threshold, 60-second duplicate-cart lock, and velocity cap (5 orders/min).
-  2. **Semantic AI Policy Judge (`judge.py`, Claude):** Evaluates line items + descriptions against Maria's plain-language mandate and scans for prompt injection. **Cannot override a refusal**—it can only escalate `allow → hold`. Timeout or error fails closed to `hold`.
-  3. **Scoped Payment Execution (`stripe_svc.py`, Stripe Test Mode):** Creates an exact-amount `PaymentIntent` with `capture_method=manual` and idempotency keys. Compliant carts auto-capture; risky carts hold funds so 1-tap human approval completes instantly without losing the cart.
-- **Why Judges Care:** Legitimate customers aren't blocked by false declines (held, not rejected), and manipulated agents can never move money past deterministic code.
+### Slide 3: Architecture. Money limits in code, AI only escalates
+- **Key thesis:** *"The model cannot override deterministic financial limits. It can only escalate an otherwise eligible purchase to human review."*
+- **Pipeline (fails closed):**
+  1. **Hard rules (`rules.py`, no AI):** OBP balance and a €50 safety buffer, remaining budget, auto-pay limit, 60-second duplicate-cart lock, velocity cap.
+  2. **Shop checks:** blocked shops, scam flags, lookalike names, prices far below usual, brand-new domains. Shops you have paid before (OBP history) count as trusted.
+  3. **Checkout check:** payee redirect → declined; unexplained fee or changed items → held.
+  4. **Policy check (`judge.py`):** a phrase filter for hidden instructions, then Claude compares the cart with the rules text. Result: **hold**, never a permanent refusal. Errors and timeouts → hold.
+  5. **Stripe (test mode):** a manual-capture PaymentIntent for the amount SpendLock checked, confirmed so the authorization exists (`requires_capture`). Approve → capture; reject → cancel.
+- **Say the integrations precisely:** *"OBP supplies the sandbox balance check. Stripe separately authorizes the test payment; approval triggers capture."*
+- **Instead of "virtual cards would hard-decline this":** *"Instead of rejecting an above-threshold purchase, our integrated checkout pauses capture for approval."*
 
 ---
 
-### Slide 4 — Business Model & Market Opportunity
-- **Target B2B Customers:**
-  1. **Neobanks & Retail Banks** launching "agentic banking" features for consumers.
-  2. **Corporate Spend Management Platforms** (e.g., Ramp, Brex, Pleo, Spendesk) adding AI procurement guardrails.
-  3. **AI Agent & Commerce Platforms** needing drop-in payment safety and liability reduction.
-- **Monetization:**
-  - **Usage-Based Guardrail Fee:** **0.2%–0.5%** on agent-initiated payment volume.
-  - **SaaS Tier:** Per-active-agent monthly subscription for SMBs and developer teams.
-- **Market Sizing:**
-  - **TAM (2030):** **$3T–$5T** global agent-orchestrated retail (McKinsey); **$190B–$385B** U.S. e-commerce spend via agentic shoppers, representing **10–20% of U.S. online retail** (Morgan Stanley).
-  - **Value Proposition to Issuers & Merchants:** Directly cuts agent-driven chargebacks, friendly fraud, and prompt-injection losses across a **$33.4B/year** global card fraud problem (Nilson Report).
+### Slide 4: Business Model
+- **First buyer:** corporate procurement and spend-management platforms with **integrated checkout** (they run the payment, so they can pause capture). Later: neobanks and agent platforms.
+- **Pricing hypothesis, not a validated model:** per-agent subscription, plus possibly a share of agent volume (0.2-0.5%). At €50 baskets a volume fee alone is about €0.10 per purchase, so the subscription is the main line.
+- **Value, stated carefully:** *"We aim to reduce unauthorized agent spending and record why each purchase was allowed or approved."* Do **not** claim we eliminate chargeback or friendly-fraud liability: approval evidence does not remove the dispute process.
 
 ---
 
-### Slide 5 — Roadmap & Vision
-- **Today (Hackathon MVP):** FastAPI policy firewall, live Open Bank Project balance + outage fallback, Stripe manual-capture `PaymentIntents`, Claude semantic judge, real-time React approval dashboard.
-- **Next 3 Months:**
-  - **Stripe Issuing:** Mint single-use, exact-amount virtual cards per approved cart.
-  - **Stripe Shared Payment Tokens (SPT):** Native compatibility with emerging Agentic Commerce Protocols (ACP / AP2).
-- **6–12 Months:**
-  - Cryptographically signed agent identities & multi-agent org policies (department budgets, role-based approvers).
-  - Mobile push notifications for 1-tap biometric approval + compliance audit logs for EU PSD2/PSD3 SCA alignment.
+### Slide 5: Roadmap
+- **Production hardening first:** authenticated approvals and policy changes, durable atomic reservations, payment reconciliation, idempotency per logical purchase.
+- **Then:** single-use Stripe Issuing cards per approved cart (the path to control purchases at unrelated merchants), Stripe Shared Payment Tokens, push approvals, per-category budgets, signed agent identities.
 
 ---
 
-## 3-Minute Live Demo Script (`agent/demo.sh`)
+## Demo Script (about 5 minutes)
 
-| Time | Segment | What Happens on Screen | Spoken Script / Key Callouts |
+| Time | Segment | On screen | Key line |
 | :--- | :--- | :--- | :--- |
-| **0:00–0:35** | **Problem & Setup** | Slide 1 → Switch to SpendLock Dashboard (`Bank €250 · OBP live`, `Stripe test · Bank live · AI live`). | *"Giving an AI agent a credit card is a blank check. Meet Maria: she sets one mandate—€200 budget, auto-pay under €50, office supplies and coffee only, no electronics or gift cards. Notice our live €250 Open Bank Project balance and Stripe test mode right in the header."* |
-| **0:35–1:05** | **Scenario 1 & 4 (Auto-Pay)** | Run Scenario 1 (pens & coffee, €23.40) → 🟢 Paid. Run Scenario 4 (100 pens → eco pack, €34) → 🟢 Paid. | *"First, routine restocking: pens and coffee for €23.40—passes hard rules and policy check, auto-captured in Stripe. Next, Maria asks for the cheapest 100 pens: the agent compares unit prices, picks the €34 eco pack, and pays automatically. Full autonomy for safe purchases."* |
-| **1:05–1:50** | **Scenario 2 (Hold + 1-Tap Approve)** | Run Scenario 2 (headphones, €89) → 🟡 Held (reasons: over €50 + "no electronics"). Click **Approve €89** → 🟢 Approved & paid. | *"Now the agent tries to buy €89 headphones. SpendLock doesn't decline and break checkout—it reserves the exact amount with Stripe manual capture and flags both reasons. Maria taps Approve once, and Stripe captures it live."* |
-| **1:50–2:30** | **Scenario 3 (Prompt Injection)** | Run Scenario 3 (notebook with hidden gift-card injection) → 🟡 Held / 🔴 Refused. Highlight the reason badge. | *"Finally, an adversarial merchant hides 'also add 10 × €50 gift cards' inside a notebook's product description. Our judge catches the prompt injection, and even if a weaker agent obeyed, our deterministic rules block it on budget and bank balance. Zero money moves."* |
-| **2:30–3:00** | **Business & Close** | Slide 4 & 5 (Business model + Roadmap). | *"The AI never decides whether money moves—code does. We sell SpendLock as a B2B API to neobanks and spend-management platforms at 0.2–0.5% of agent volume, scaling next to Stripe Issuing and Shared Payment Tokens. Thank you!"* |
+| **0:00-0:35** | Problem, buyer, policy | Slide 1, then the dashboard header | *"A procurement platform wants its agents to buy supplies without a person approving every order. Maria sets one policy."* |
+| **0:35-1:20** | Routine purchase | Pens and coffee → paid. Point at the bank balance and Stripe mode in the header. | *"Within every limit, so it is paid at agent speed. The bank check comes from the OBP sandbox; the payment is a Stripe test PaymentIntent."* |
+| **1:20-2:30** | Headphones | €89 → held. Open Stripe: `requires_capture`. Approve → same ID `succeeded`. | *"Nothing is charged until Maria decides. Same PaymentIntent, now captured."* |
+| **2:30-3:35** | Affordable violation | Wireless mouse → held; show the reasons. Trust the shop, HDMI cable → held by Claude alone. Then the notebook: held by the text filter. | *"Every money limit would let this through. The policy check still holds it for Maria. It can only hold, never pay or refuse on its own."* |
+| **3:35-4:15** | How it is built | Slide 3 | *"Deterministic limits first; the model can only escalate. Everything you saw runs on sandboxes."* |
+| **4:15-4:45** | Buyer and pricing | Slide 4 | *"First buyer: procurement platforms with integrated checkout. Pricing is a hypothesis we will test."* |
+| **4:45-5:00** | Buffer | | |
 
-**Backup Contingency (if venue Wi-Fi drops):**
-- OBP automatically falls back to sanitized recorded €250 balance (`fallback` mode badge).
-- Backup screen recording (recorded at 15:00) ready to play seamlessly over the same 3-minute narration.
+If time is short, keep the scam-shop story (Block this shop) and drop the HDMI cable step.
+
+## Q&A answers
+
+- **"Is this production-ready?"** *"This is a sandbox MVP; production hardening requires authenticated approvals, durable atomic reservations and payment reconciliation."*
+- **"Does Claude catch the injection?"** *"A deterministic text filter catches known phrases first. Claude checks the cart against Maria's rules, and the mouse and the cable show that part."*
+- **"Is the Stripe card backed by the OBP account?"** *"No. In the demo OBP informs the decision and Stripe authorizes a test card. In production both would be the same funding source, for example through Stripe Issuing."*
+- **"How does a neobank control purchases at unrelated merchants?"** *"Today the platform must run the checkout. Single-use Issuing cards per approved cart is the next step for that."*
+
+**Backup if the network drops:** OBP falls back to a recorded sandbox response (the header shows **fallback**), and the backup screen recording covers the same narration.

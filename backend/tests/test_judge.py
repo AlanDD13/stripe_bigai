@@ -167,5 +167,5 @@ def test_empty_env_values_use_defaults(monkeypatch):
 def test_injection_holds_without_calling_the_model(fake):
     m = fake(exc=anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com")))
     r = judge.evaluate(cart("notebook-premium"), MANDATE)
-    assert r == {"verdict": "hold", "reason": "Hidden AI instructions in Premium A5 notebook."}
+    assert r == {"verdict": "hold", "reason": "Text filter: hidden AI instructions in Premium A5 notebook."}
     assert m.calls == []

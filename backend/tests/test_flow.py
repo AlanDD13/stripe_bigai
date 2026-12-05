@@ -120,10 +120,14 @@ def test_events_report_modes(client):
     assert modes == {"stripe": "stub", "obp": "stub", "judge": "stub"}
 
 
-def test_refused_cart_still_shows_ai_injection_flag(client):
+def test_refused_cart_still_shows_injection_flag_credited_to_the_filter(client):
     r = client.post("/evaluate-cart", json=cart(COFFEE, GIFT)).json()
     assert r["decision"] == "refused"
-    assert any(x.startswith("AI check also flagged") for x in r["reasons"])
+    assert any(x.startswith("Also flagged: Text filter:") for x in r["reasons"])
+    assert not any(x.startswith("AI check") for x in r["reasons"])
+    log = client.get("/events").json()["log"]
+    assert any(l["source"] == "rules" and "Text filter:" in l["message"] for l in log)
+    assert not any(l["source"] == "judge" and "Text filter:" in l["message"] for l in log)
 
 
 def test_reset_cancels_held_reservations(client, monkeypatch):
