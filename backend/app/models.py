@@ -79,6 +79,8 @@ class Order(BaseModel):
     risk_signals: List[str] = []
     quoted_total_eur: Optional[float] = None
     checkout_total_eur: Optional[float] = None
+    # The hidden-instruction sentence the text filter found, shown to the human.
+    injection_evidence: Optional[str] = None
 
 
 class EvaluateResponse(BaseModel):

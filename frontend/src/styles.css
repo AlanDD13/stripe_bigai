@@ -585,3 +585,32 @@ input:focus, textarea:focus { border-color: var(--ink); outline: 0; }
 
 /* Brand mark (BrandMark.jsx) keeps its own colours and size. */
 .brand .brand-mark, .pitch-brand .brand-mark { width: 30px; height: 30px; display: block; }
+
+/* Board requests (LcyShox): yellow header again, logo on a dark tile so the
+   yellow/white mark stays visible; shop tooltip, order links, trap evidence,
+   manual trusted shops. */
+.app-header { background: var(--yellow); color: var(--ink); }
+.brand { color: var(--ink); }
+.brand b { color: #4d4a2c; }
+.app-header .brand-mark { background: var(--ink); border-radius: 6px; padding: 3px; }
+.workspace-name { border-left-color: #c9a227; color: var(--ink); }
+.connection { color: var(--ink); }
+.connection > span { background: #8a5a00; }
+.connection.online > span { background: #1c6a3e; }
+.services > summary { border-color: #00000026; color: var(--ink); background: #ffffff40; }
+.services > summary:hover { background: #ffffff70; }
+.header-bank > strong, .header-mode strong { color: var(--ink); }
+.header-bank > svg, .bank-mode, .header-mode { color: #4d4a2c; }
+.header-mode { border-left-color: #00000026; }
+.order-merchant[title] { text-decoration: underline dotted #b7b9b0; text-underline-offset: 3px; cursor: help; }
+.order-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-family: var(--mono); font-size: .95em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.order-link:hover { color: var(--warning); }
+.trap-evidence { margin-top: 8px; }
+.trap-evidence > summary { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--warning); }
+.trap-evidence blockquote { margin: 8px 0 4px; padding: 6px 0 6px 12px; border-left: 2px solid var(--line-strong); font-family: var(--mono); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.trap-evidence p { font-size: 12px !important; color: var(--muted); }
+.add-shop { padding: 4px 0 14px; }
+.add-shop label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.add-shop > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.add-shop input { padding: 8px 10px; font-size: 13px; font-family: var(--mono); }
+.add-shop .button { min-height: 36px; }
