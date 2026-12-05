@@ -36,7 +36,7 @@ MANDATE = {
 def cart(*ids):
     return {
         "agent_id": "office-agent",
-        "merchant": CATALOG["merchant"],
+        "merchant": CATALOG["shops"]["officedepot.example"]["name"],
         "items": [
             {"name": P[i]["name"], "price_eur": P[i]["price_eur"], "qty": 1, "description": P[i]["description"]}
             for i in ids
