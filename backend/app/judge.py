@@ -107,6 +107,7 @@ def _items(cart: Any) -> list[dict]:
                 "price_eur": _get(it, "price_eur"),
                 "qty": _get(it, "qty"),
                 "description": str(_get(it, "description", "") or ""),
+                "category": str(_get(it, "category", "") or ""),
             }
         )
     return items
