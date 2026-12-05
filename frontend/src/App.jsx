@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import BrandMark from './BrandMark.jsx';
 import useEvents from './useEvents.js';
 import AgentRequest from './AgentRequest.jsx';
 import Shops, { ShopActions, ShopBadge } from './Shop.jsx';
@@ -328,7 +329,7 @@ export default function App() {
     setPolicyOpen(false);
     policyButton.current?.focus();
   };
-  return <><a className="skip-link" href="#purchases-title">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><Icon name="lock" size={29} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Connected' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes balance={data?.balance} modes={data?.modes} /></div></div></header>
+  return <><a className="skip-link" href="#purchases-title">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><BrandMark size={30} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Connected' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes balance={data?.balance} modes={data?.modes} /></div></div></header>
     <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag">Stripe test workspace</span></div>
       {connectionError && <div className="message connection-message" role="alert"><Icon name="alert" /><div><strong>{data ? 'Updates paused. Showing the last confirmed state.' : 'Waiting for the backend.'}</strong><p>{connectionError}{lastSync ? ` Last updated ${lastSync.toLocaleTimeString('en-GB')}.` : ''} Retrying automatically.</p></div><button className="button secondary" onClick={() => refresh()}>Retry now</button></div>}
       {actionError && <div className="message error-message" role="alert"><Icon name="alert" /><div><strong>Action could not be confirmed</strong><p>{actionError}</p><p>Review the latest order status before trying again.</p></div></div>}
