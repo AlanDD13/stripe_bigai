@@ -16,7 +16,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. The development server proxies `/api` to `http://127.0.0.1:8000`. Set the **server-side** `API_TARGET` environment variable to use a different backend port. The UI polls `/events?agent_id=office-agent` every second; agent scenarios still launch from the terminal.
+Open the URL Vite prints. The development server proxies `/api` to `http://127.0.0.1:8000`. Set the **server-side** `API_TARGET` environment variable to use a different backend port. The UI polls `/events?agent_id=office-agent` about once a second.
+
+**Ask your agent** uses `GET /agent/scenarios` for sample prompts and `POST /agent/run` to start a request. Run progress and outcomes come from the existing event feed. Use a backend with those endpoints and set `ANTHROPIC_API_KEY` in its environment or the local repository `.env`. The terminal demo scripts remain available.
 
 For deployment, `npm run build` outputs static files in `dist`. Configure the hosting reverse proxy to forward `/api/*` to FastAPI (stripping `/api`), or build with public `VITE_API_BASE_URL=https://your-backend.example`. `vite preview` previews static files and does not provide the development API proxy. No deployment is configured by this change.
 
