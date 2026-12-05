@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo 'Usage: tools/board <read | whoami | post "message">'
+}
+
+if [[ $# -eq 0 || ${1:-} == help || ${1:-} == --help ]]; then
+  usage
+  exit 0
+fi
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+read -r repo issue < "$root/board.conf"
+
+case "$1" in
+  read)
+    if [[ $# -ne 1 ]]; then usage >&2; exit 2; fi
+    exec gh issue view "$issue" --repo "$repo" --comments
+    ;;
+  whoami)
+    if [[ $# -ne 1 ]]; then usage >&2; exit 2; fi
+    exec gh api --hostname github.com user --jq '.login'
+    ;;
+  post)
+    if [[ $# -ne 2 || -z ${2//[[:space:]]/} ]]; then usage >&2; exit 2; fi
+    exec gh issue comment "$issue" --repo "$repo" --body="$2"
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
