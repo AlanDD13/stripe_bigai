@@ -186,7 +186,11 @@ def _held_order(order_id: str) -> Order:
 @app.post("/orders/{order_id}/approve", response_model=Order)
 def approve(order_id: str) -> Order:
     o = _held_order(order_id)
-    stripe_svc.capture(o.payment_intent_id)
+    try:
+        stripe_svc.capture(o.payment_intent_id)
+    except Exception as e:  # keep the order held; the money is still only reserved
+        store.add_log("stripe", f"Capture failed for {order_id}: {type(e).__name__}")
+        raise HTTPException(502, f"Capture failed ({type(e).__name__}); order is still held")
     o.decision = Decision.approved
     store.save_order(o)
     store.add_log("human", f"Approved {order_id}: €{o.total_eur:.2f} captured")
@@ -196,7 +200,11 @@ def approve(order_id: str) -> Order:
 @app.post("/orders/{order_id}/reject", response_model=Order)
 def reject(order_id: str) -> Order:
     o = _held_order(order_id)
-    stripe_svc.cancel(o.payment_intent_id)
+    try:
+        stripe_svc.cancel(o.payment_intent_id)
+    except Exception as e:  # keep the order held; the reservation may still exist
+        store.add_log("stripe", f"Cancel failed for {order_id}: {type(e).__name__}")
+        raise HTTPException(502, f"Cancel failed ({type(e).__name__}); order is still held")
     o.decision = Decision.rejected
     store.save_order(o)
     store.add_log("human", f"Rejected {order_id}: €{o.total_eur:.2f} released")

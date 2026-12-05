@@ -143,3 +143,15 @@ def test_reset_keeps_state_if_release_fails(client, monkeypatch):
     monkeypatch.setattr(stripe_svc, "cancel", boom)
     assert client.post("/reset").status_code == 502
     assert len(client.get("/events").json()["orders"]) == 1
+
+
+@pytest.mark.parametrize("action,fn", [("approve", "capture"), ("reject", "cancel")])
+def test_failed_approve_or_reject_keeps_order_held(client, monkeypatch, action, fn):
+    r = client.post("/evaluate-cart", json=cart(HEADPHONES)).json()
+
+    def boom(pi):
+        raise RuntimeError("stripe down")
+
+    monkeypatch.setattr(stripe_svc, fn, boom)
+    assert client.post(f"/orders/{r['order_id']}/{action}").status_code == 502
+    assert client.get("/events").json()["orders"][0]["decision"] == "held"
