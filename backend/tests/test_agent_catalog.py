@@ -92,3 +92,22 @@ def test_agent_log_is_best_effort(monkeypatch):
     monkeypatch.setattr(agent, "BACKEND_URL", "http://127.0.0.1:9")
     agent.agent_log("hello")
     agent.agent_log("hello", dry_run=True)
+
+
+@pytest.mark.parametrize(
+    "decision, label",
+    [
+        ("captured", "PAID"),
+        ("approved", "PAID"),
+        ("held", "WAITING FOR YOUR APPROVAL"),
+        ("refused", "BLOCKED"),
+        ("rejected", "BLOCKED"),
+        ("weird", "UNKNOWN"),
+    ],
+)
+def test_status_line_mirrors_decision(decision, label):
+    line = agent.status_line({"decision": decision, "total_eur": 89, "reasons": ["Electronics not allowed."]})
+    assert line.startswith(f"Status: {label}")
+    assert "EUR 89.00" in line and "Electronics not allowed." in line
+    if decision in ("held", "refused", "rejected"):
+        assert "PAID" not in line.replace("not paid", "")
