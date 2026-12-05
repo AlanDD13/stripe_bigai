@@ -19,6 +19,9 @@ class Mandate(BaseModel):
     )
     rules_text: str = "Office supplies and coffee only. No electronics, no gift cards."
     obp_account_id: Optional[str] = None
+    min_balance_eur: float = Field(
+        50.0, ge=0, description="Never let a purchase leave the bank balance below this; 0 turns the buffer off"
+    )
 
 
 class CartItem(BaseModel):
