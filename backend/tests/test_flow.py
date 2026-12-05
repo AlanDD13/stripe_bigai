@@ -10,6 +10,7 @@ from app.models import JudgeResult
 def client(monkeypatch):
     monkeypatch.setenv("JUDGE_MODE", "stub")  # offline judge, no API key needed
     monkeypatch.setenv("STRIPE_MODE", "stub")  # never hit Stripe from unit tests
+    monkeypatch.setenv("OBP_MODE", "stub")  # never hit the OBP sandbox from unit tests
     with TestClient(main.app) as c:
         c.post("/reset")
         yield c
