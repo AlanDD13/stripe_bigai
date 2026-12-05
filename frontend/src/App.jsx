@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import useEvents from './useEvents.js';
 import AgentRequest from './AgentRequest.jsx';
+import Shops, { ShopActions, ShopBadge } from './Shop.jsx';
 import { agentId } from './api.js';
 
 const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -103,24 +104,32 @@ function productIcon(order) {
   return /headphone/.test(names) ? 'headphones' : /coffee/.test(names) ? 'coffee' : /pen|notebook/.test(names) ? 'pen' : 'bag';
 }
 
-function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest }) {
+function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, shopStatus }) {
   const title = order.items.map((item) => item.name).join(' + ') || 'Purchase';
   const state = states[order.decision];
   const detailId = `details-${order.order_id}`;
+  const riskSignals = order.risk_signals || [];
+  const reasons = order.reasons.filter((reason) => !riskSignals.includes(reason));
   return <article className={`order ${open ? 'expanded' : ''} ${order.decision === 'held' ? 'order-held' : ''} ${fromRequest ? 'order-from-request' : ''}`}>
     <button className="order-summary" aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
       <span className="product-icon"><Icon name={productIcon(order)} size={24} /></span>
-      <span className="order-name"><strong>{title}</strong><span>{time(order.created_at)} <span className="merchant-separator">·</span> {order.merchant}{fromRequest && <span className="request-order-label"> · From your request</span>}</span></span>
+      <span className="order-name"><strong>{title}</strong><span>{time(order.created_at)} <span className="merchant-separator">·</span> {order.merchant}{fromRequest && <span className="request-order-label"> · From your request</span>}</span><ShopBadge status={shopStatus} /></span>
       <strong className="order-amount">{money(order.total_eur)}</strong>
       <Badge decision={order.decision} />
       <Icon name="chevron" size={18} className="order-chevron" />
     </button>
     {open && <div className="order-detail" id={detailId}>
-      <div className="decision-reasons"><h3>{order.decision === 'held' ? 'Why it needs you' : 'Decision details'}</h3>{order.reasons.length ? <ul>{order.reasons.map((reason, i) => <li key={`${i}-${reason}`}>{reason}</li>)}</ul> : <p>{state?.label || order.decision}</p>}</div>
+      <div className="decision-reasons">
+        <h3>{order.decision === 'held' ? 'Why it needs you' : 'Decision details'}</h3>
+        {reasons.length ? <ul>{reasons.map((reason, i) => <li key={`${i}-${reason}`}>{reason}</li>)}</ul> : <p>{state?.label || order.decision}</p>}
+        {order.merchant_domain && <p className="shop-domain">Shop domain <strong>{order.merchant_domain}</strong></p>}
+        {riskSignals.length > 0 && <div className="shop-risk"><h4><Icon name="alert" size={16} />Shop warning signs</h4><ul>{riskSignals.map((signal, i) => <li key={`${i}-${signal}`}>{signal}</li>)}</ul></div>}
+      </div>
       {order.decision === 'held' && <><p className="reservation-note"><Icon name="lock" size={15} />{money(order.total_eur)} reserved. Approve to complete payment, or reject to release it.</p><div className="decision-actions"><button className="button primary" disabled={disabled} onClick={() => mutate(`approve-${order.order_id}`, `/orders/${encodeURIComponent(order.order_id)}/approve`, undefined, `Approved: ${money(order.total_eur)} payment completed.`)}>{pending === `approve-${order.order_id}` ? 'Approving…' : `Approve ${money(order.total_eur)}`}<Icon name="arrow" size={17} /></button><button className="button secondary" disabled={disabled} onClick={() => mutate(`reject-${order.order_id}`, `/orders/${encodeURIComponent(order.order_id)}/reject`, undefined, 'Purchase rejected. Reservation released.')}>{pending === `reject-${order.order_id}` ? 'Rejecting…' : 'Reject purchase'}</button></div></>}
       {order.decision === 'approved' && <p className="outcome-note"><Icon name="check" size={16} />You approved this purchase. Payment completed.</p>}
       {order.decision === 'rejected' && <p className="outcome-note">You rejected this purchase. Reservation released.</p>}
       {order.decision === 'refused' && <p className="outcome-note">The backend refused this purchase. See its reasons above.</p>}
+      <ShopActions domain={order.merchant_domain} status={shopStatus} decision={order.decision} mutate={mutate} disabled={disabled} pending={pending} />
       <details className="items-disclosure"><summary>Items & product descriptions <span>{order.items.length}</span><Icon name="chevron" size={16} /></summary><div className="item-list">{order.items.map((item, index) => <div className="cart-item" key={`${item.name}-${index}`}><div><strong>{item.name}</strong><span>{item.qty} × {money(item.price_eur)}</span></div><strong>{money(item.qty * item.price_eur)}</strong>{item.description && <p>{item.description}</p>}</div>)}</div><div className="order-reference">Order {order.order_id}{order.payment_intent_id && <span>Payment {order.payment_intent_id}</span>}</div></details>
     </div>}
   </article>;
@@ -131,17 +140,26 @@ function Purchases({ orders, data, mutate, disabled, pending }) {
   const [openId, setOpenId] = useState(null);
   const seen = useRef(new Set());
   useEffect(() => {
-    const newHeld = orders.find((o) => o.decision === 'held' && !seen.current.has(o.order_id));
+    const newReview = orders.find((o) => !seen.current.has(o.order_id) && (
+      o.decision === 'held' || (o.decision === 'refused' && o.merchant_status === 'suspected_scam' && o.risk_signals?.length)
+    ));
     orders.forEach((o) => seen.current.add(o.order_id));
-    if (newHeld) setOpenId(newHeld.order_id);
+    if (newReview) setOpenId(newReview.order_id);
     if (!orders.length) { seen.current.clear(); setOpenId(null); }
   }, [orders]);
   const heldCount = orders.filter((o) => o.decision === 'held').length;
+  const shops = new Map((data?.merchants || []).map((shop) => [shop.domain, shop.status]));
   const visible = orders.filter((o) => filter === 'all' || (filter === 'paid' ? ['captured', 'approved'].includes(o.decision) : filter === 'closed' ? ['refused', 'rejected'].includes(o.decision) : o.decision === 'held'))
     .sort((a, b) => Number(b.decision === 'held') - Number(a.decision === 'held') || b.created_at - a.created_at);
   return <section className="panel purchases" aria-labelledby="purchases-title">
     <div className="section-heading"><div><h2 id="purchases-title">Purchases</h2>{heldCount > 0 && <span className="review-count">{heldCount} need{heldCount === 1 ? 's' : ''} approval</span>}</div><label className="filter-label"><span className="sr-only">Filter purchases</span><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All purchases</option><option value="held">Needs approval</option><option value="paid">Paid</option><option value="closed">Blocked & rejected</option></select></label></div>
-    {!data ? <div className="loading-orders" aria-label="Loading purchases"><div /><div /><div /></div> : !orders.length ? <div className="empty-state"><span className="empty-icon"><Icon name="bag" size={30} /></span><h3>Ready when your agent is.</h3><p>Purchases will appear here as your agent shops.<br />You’ll see what was paid and what needs your say.</p><span className="empty-note"><Icon name="lock" size={14} />Your spending policy sets the limits.</span></div> : !visible.length ? <div className="empty-filter"><h3>No purchases in this view.</h3><button className="text-button" onClick={() => setFilter('all')}>Show all purchases</button></div> : <div className="order-list">{visible.map((order) => <Order key={order.order_id} order={order} open={openId === order.order_id} onToggle={() => setOpenId(openId === order.order_id ? null : order.order_id)} mutate={mutate} disabled={disabled} pending={pending} fromRequest={data.agent_run?.order_id === order.order_id} />)}</div>}
+    {!data ? <div className="loading-orders" aria-label="Loading purchases"><div /><div /><div /></div> : !orders.length ? <div className="empty-state"><span className="empty-icon"><Icon name="bag" size={30} /></span><h3>Ready when your agent is.</h3><p>Purchases will appear here as your agent shops.<br />You’ll see what was paid and what needs your say.</p><span className="empty-note"><Icon name="lock" size={14} />Your spending policy sets the limits.</span></div> : !visible.length ? <div className="empty-filter"><h3>No purchases in this view.</h3><button className="text-button" onClick={() => setFilter('all')}>Show all purchases</button></div> : <div className="order-list">{visible.map((order) => (
+      <Order key={order.order_id} order={order} open={openId === order.order_id}
+        onToggle={() => setOpenId(openId === order.order_id ? null : order.order_id)}
+        mutate={mutate} disabled={disabled} pending={pending}
+        fromRequest={data.agent_run?.order_id === order.order_id}
+        shopStatus={shops.get(order.merchant_domain) || order.merchant_status} />
+    ))}</div>}
     <div className="purchases-footer"><Icon name="lock" size={14} /><span>Hard rules set the limits. AI can only make them stricter.</span></div>
   </section>;
 }
@@ -183,6 +201,7 @@ export default function App() {
         <aside className="activity-column" aria-label="Activity and controls">
           <Activity log={data?.log || []} data={data} />
           <Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} />
+          <Shops merchants={data?.merchants} />
           <DemoControls mutate={mutate} disabled={disabled || data?.agent_run?.state === 'running'} pending={pending} />
         </aside>
       </div>
