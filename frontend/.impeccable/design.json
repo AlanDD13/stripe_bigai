@@ -1,0 +1,464 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T11:09:46.281625+00:00",
+  "title": "Design System: SpendLock AI",
+  "extensions": {
+    "colorMeta": {
+      "yellow": {
+        "role": "primary",
+        "displayName": "Yellow",
+        "tonalRamp": [
+          "oklch(15% 0.15940 90.99)",
+          "oklch(26.43% 0.15940 90.99)",
+          "oklch(37.86% 0.15940 90.99)",
+          "oklch(49.29% 0.15940 90.99)",
+          "oklch(60.71% 0.15940 90.99)",
+          "oklch(72.14% 0.15940 90.99)",
+          "oklch(83.57% 0.15940 90.99)",
+          "oklch(95% 0.15940 90.99)"
+        ]
+      },
+      "yellow-hover": {
+        "role": "primary",
+        "displayName": "Yellow Hover",
+        "tonalRamp": [
+          "oklch(15% 0.16077 89.26)",
+          "oklch(26.43% 0.16077 89.26)",
+          "oklch(37.86% 0.16077 89.26)",
+          "oklch(49.29% 0.16077 89.26)",
+          "oklch(60.71% 0.16077 89.26)",
+          "oklch(72.14% 0.16077 89.26)",
+          "oklch(83.57% 0.16077 89.26)",
+          "oklch(95% 0.16077 89.26)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.00784 128.79)",
+          "oklch(26.43% 0.00784 128.79)",
+          "oklch(37.86% 0.00784 128.79)",
+          "oklch(49.29% 0.00784 128.79)",
+          "oklch(60.71% 0.00784 128.79)",
+          "oklch(72.14% 0.00784 128.79)",
+          "oklch(83.57% 0.00784 128.79)",
+          "oklch(95% 0.00784 128.79)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "tonalRamp": [
+          "oklch(15% 0.01618 124.80)",
+          "oklch(26.43% 0.01618 124.80)",
+          "oklch(37.86% 0.01618 124.80)",
+          "oklch(49.29% 0.01618 124.80)",
+          "oklch(60.71% 0.01618 124.80)",
+          "oklch(72.14% 0.01618 124.80)",
+          "oklch(83.57% 0.01618 124.80)",
+          "oklch(95% 0.01618 124.80)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "tonalRamp": [
+          "oklch(15% 0.00958 119.59)",
+          "oklch(26.43% 0.00958 119.59)",
+          "oklch(37.86% 0.00958 119.59)",
+          "oklch(49.29% 0.00958 119.59)",
+          "oklch(60.71% 0.00958 119.59)",
+          "oklch(72.14% 0.00958 119.59)",
+          "oklch(83.57% 0.00958 119.59)",
+          "oklch(95% 0.00958 119.59)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "tonalRamp": [
+          "oklch(15% 0.00000 89.88)",
+          "oklch(26.43% 0.00000 89.88)",
+          "oklch(37.86% 0.00000 89.88)",
+          "oklch(49.29% 0.00000 89.88)",
+          "oklch(60.71% 0.00000 89.88)",
+          "oklch(72.14% 0.00000 89.88)",
+          "oklch(83.57% 0.00000 89.88)",
+          "oklch(95% 0.00000 89.88)"
+        ]
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Page",
+        "tonalRamp": [
+          "oklch(15% 0.00410 121.56)",
+          "oklch(26.43% 0.00410 121.56)",
+          "oklch(37.86% 0.00410 121.56)",
+          "oklch(49.29% 0.00410 121.56)",
+          "oklch(60.71% 0.00410 121.56)",
+          "oklch(72.14% 0.00410 121.56)",
+          "oklch(83.57% 0.00410 121.56)",
+          "oklch(95% 0.00410 121.56)"
+        ]
+      },
+      "activity": {
+        "role": "neutral",
+        "displayName": "Activity",
+        "tonalRamp": [
+          "oklch(15% 0.00825 121.63)",
+          "oklch(26.43% 0.00825 121.63)",
+          "oklch(37.86% 0.00825 121.63)",
+          "oklch(49.29% 0.00825 121.63)",
+          "oklch(60.71% 0.00825 121.63)",
+          "oklch(72.14% 0.00825 121.63)",
+          "oklch(83.57% 0.00825 121.63)",
+          "oklch(95% 0.00825 121.63)"
+        ]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Success",
+        "tonalRamp": [
+          "oklch(15% 0.08785 155.06)",
+          "oklch(26.43% 0.08785 155.06)",
+          "oklch(37.86% 0.08785 155.06)",
+          "oklch(49.29% 0.08785 155.06)",
+          "oklch(60.71% 0.08785 155.06)",
+          "oklch(72.14% 0.08785 155.06)",
+          "oklch(83.57% 0.08785 155.06)",
+          "oklch(95% 0.08785 155.06)"
+        ]
+      },
+      "success-soft": {
+        "role": "secondary",
+        "displayName": "Success Soft",
+        "tonalRamp": [
+          "oklch(15% 0.01967 143.04)",
+          "oklch(26.43% 0.01967 143.04)",
+          "oklch(37.86% 0.01967 143.04)",
+          "oklch(49.29% 0.01967 143.04)",
+          "oklch(60.71% 0.01967 143.04)",
+          "oklch(72.14% 0.01967 143.04)",
+          "oklch(83.57% 0.01967 143.04)",
+          "oklch(95% 0.01967 143.04)"
+        ]
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Warning",
+        "tonalRamp": [
+          "oklch(15% 0.10021 71.12)",
+          "oklch(26.43% 0.10021 71.12)",
+          "oklch(37.86% 0.10021 71.12)",
+          "oklch(49.29% 0.10021 71.12)",
+          "oklch(60.71% 0.10021 71.12)",
+          "oklch(72.14% 0.10021 71.12)",
+          "oklch(83.57% 0.10021 71.12)",
+          "oklch(95% 0.10021 71.12)"
+        ]
+      },
+      "warning-soft": {
+        "role": "secondary",
+        "displayName": "Warning Soft",
+        "tonalRamp": [
+          "oklch(15% 0.05754 88.60)",
+          "oklch(26.43% 0.05754 88.60)",
+          "oklch(37.86% 0.05754 88.60)",
+          "oklch(49.29% 0.05754 88.60)",
+          "oklch(60.71% 0.05754 88.60)",
+          "oklch(72.14% 0.05754 88.60)",
+          "oklch(83.57% 0.05754 88.60)",
+          "oklch(95% 0.05754 88.60)"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Danger",
+        "tonalRamp": [
+          "oklch(15% 0.15066 26.75)",
+          "oklch(26.43% 0.15066 26.75)",
+          "oklch(37.86% 0.15066 26.75)",
+          "oklch(49.29% 0.15066 26.75)",
+          "oklch(60.71% 0.15066 26.75)",
+          "oklch(72.14% 0.15066 26.75)",
+          "oklch(83.57% 0.15066 26.75)",
+          "oklch(95% 0.15066 26.75)"
+        ]
+      },
+      "danger-soft": {
+        "role": "secondary",
+        "displayName": "Danger Soft",
+        "tonalRamp": [
+          "oklch(15% 0.01655 26.65)",
+          "oklch(26.43% 0.01655 26.65)",
+          "oklch(37.86% 0.01655 26.65)",
+          "oklch(49.29% 0.01655 26.65)",
+          "oklch(60.71% 0.01655 26.65)",
+          "oklch(72.14% 0.01655 26.65)",
+          "oklch(83.57% 0.01655 26.65)",
+          "oklch(95% 0.01655 26.65)"
+        ]
+      },
+      "neutral-status": {
+        "role": "neutral",
+        "displayName": "Neutral Status",
+        "tonalRamp": [
+          "oklch(15% 0.02202 130.43)",
+          "oklch(26.43% 0.02202 130.43)",
+          "oklch(37.86% 0.02202 130.43)",
+          "oklch(49.29% 0.02202 130.43)",
+          "oklch(60.71% 0.02202 130.43)",
+          "oklch(72.14% 0.02202 130.43)",
+          "oklch(83.57% 0.02202 130.43)",
+          "oklch(95% 0.02202 130.43)"
+        ]
+      },
+      "neutral-soft": {
+        "role": "neutral",
+        "displayName": "Neutral Soft",
+        "tonalRamp": [
+          "oklch(15% 0.00981 125.68)",
+          "oklch(26.43% 0.00981 125.68)",
+          "oklch(37.86% 0.00981 125.68)",
+          "oklch(49.29% 0.00981 125.68)",
+          "oklch(60.71% 0.00981 125.68)",
+          "oklch(72.14% 0.00981 125.68)",
+          "oklch(83.57% 0.00981 125.68)",
+          "oklch(95% 0.00981 125.68)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field",
+        "tonalRamp": [
+          "oklch(15% 0.00408 121.56)",
+          "oklch(26.43% 0.00408 121.56)",
+          "oklch(37.86% 0.00408 121.56)",
+          "oklch(49.29% 0.00408 121.56)",
+          "oklch(60.71% 0.00408 121.56)",
+          "oklch(72.14% 0.00408 121.56)",
+          "oklch(83.57% 0.00408 121.56)",
+          "oklch(95% 0.00408 121.56)"
+        ]
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "tonalRamp": [
+          "oklch(15% 0.01687 121.81)",
+          "oklch(26.43% 0.01687 121.81)",
+          "oklch(37.86% 0.01687 121.81)",
+          "oklch(49.29% 0.01687 121.81)",
+          "oklch(60.71% 0.01687 121.81)",
+          "oklch(72.14% 0.01687 121.81)",
+          "oklch(83.57% 0.01687 121.81)",
+          "oklch(95% 0.01687 121.81)"
+        ]
+      },
+      "secondary-border": {
+        "role": "neutral",
+        "displayName": "Secondary Border",
+        "tonalRamp": [
+          "oklch(15% 0.01958 119.81)",
+          "oklch(26.43% 0.01958 119.81)",
+          "oklch(37.86% 0.01958 119.81)",
+          "oklch(49.29% 0.01958 119.81)",
+          "oklch(60.71% 0.01958 119.81)",
+          "oklch(72.14% 0.01958 119.81)",
+          "oklch(83.57% 0.01958 119.81)",
+          "oklch(95% 0.01958 119.81)"
+        ]
+      },
+      "secondary-hover": {
+        "role": "neutral",
+        "displayName": "Secondary Hover",
+        "tonalRamp": [
+          "oklch(15% 0.01364 120.28)",
+          "oklch(26.43% 0.01364 120.28)",
+          "oklch(37.86% 0.01364 120.28)",
+          "oklch(49.29% 0.01364 120.28)",
+          "oklch(60.71% 0.01364 120.28)",
+          "oklch(72.14% 0.01364 120.28)",
+          "oklch(83.57% 0.01364 120.28)",
+          "oklch(95% 0.01364 120.28)"
+        ]
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus",
+        "tonalRamp": [
+          "oklch(15% 0.10213 85.27)",
+          "oklch(26.43% 0.10213 85.27)",
+          "oklch(37.86% 0.10213 85.27)",
+          "oklch(49.29% 0.10213 85.27)",
+          "oklch(60.71% 0.10213 85.27)",
+          "oklch(72.14% 0.10213 85.27)",
+          "oklch(83.57% 0.10213 85.27)",
+          "oklch(95% 0.10213 85.27)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heading."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Decision evidence."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form label."
+      },
+      "amount": {
+        "displayName": "Amount",
+        "purpose": "Budget amount; use tabular numerals."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "button-background",
+        "value": "background 150ms ease-out",
+        "purpose": "Button hover response."
+      },
+      {
+        "name": "disclosure-chevron",
+        "value": "transform 180ms ease-out",
+        "purpose": "Open-state indication."
+      },
+      {
+        "name": "budget-progress",
+        "value": "width 230ms ease-out",
+        "purpose": "Budget fill changes."
+      },
+      {
+        "name": "confirmation-arrive",
+        "value": "220ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Success notice arrival; disabled under reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "620px"
+      },
+      {
+        "name": "stack-main",
+        "value": "900px"
+      },
+      {
+        "name": "compact-desktop",
+        "value": "1180px"
+      },
+      {
+        "name": "wide",
+        "value": "1600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Implemented primary action.",
+      "html": "<button class=\"ds-button ds-primary\">Approve €65.00</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:18px;padding:12px 17px;border:1px solid transparent;border-radius:8px;font-size:13px;line-height:1.5;font-weight:750;transition:background 150ms ease-out;min-height:44px;cursor:pointer;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-button:disabled{opacity:.48;cursor:not-allowed}.ds-button:focus-visible{outline:3px solid #816108;outline-offset:4px;}@media(prefers-reduced-motion:reduce){.ds-button{transition:none}}.ds-primary{background:var(--yellow,#f6ca38)}.ds-primary:hover:not(:disabled){background:var(--yellow-hover,#edbd21)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Implemented secondary action.",
+      "html": "<button class=\"ds-button ds-secondary\">Reject purchase</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:18px;padding:12px 17px;border:1px solid transparent;border-radius:8px;font-size:13px;line-height:1.5;font-weight:750;transition:background 150ms ease-out;min-height:44px;cursor:pointer;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-button:disabled{opacity:.48;cursor:not-allowed}.ds-button:focus-visible{outline:3px solid #816108;outline-offset:4px;}@media(prefers-reduced-motion:reduce){.ds-button{transition:none}}.ds-secondary{background:transparent;border-color:#c9cdbf}.ds-secondary:hover:not(:disabled){background:#ecefe5}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Implemented quiet action.",
+      "html": "<button class=\"ds-button ds-quiet\">Cancel</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:18px;padding:12px 17px;border:1px solid transparent;border-radius:8px;font-size:13px;line-height:1.5;font-weight:750;transition:background 150ms ease-out;min-height:44px;cursor:pointer;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-button:disabled{opacity:.48;cursor:not-allowed}.ds-button:focus-visible{outline:3px solid #816108;outline-offset:4px;}@media(prefers-reduced-motion:reduce){.ds-button{transition:none}}.ds-quiet{background:transparent;color:var(--muted,#65695f)}.ds-quiet:hover:not(:disabled){background:#ecefe5}"
+    },
+    {
+      "name": "Budget Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Labeled numerical policy field.",
+      "html": "<label class=\"ds-label\">Total budget (€)<input class=\"ds-input\" type=\"number\" min=\"0.01\" step=\"0.01\" value=\"200\"></label>",
+      "css": ".ds-label{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:700;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-input{width:100%;background:#fafbf8;border:1px solid #ced2c6;border-radius:8px;padding:12px 13px;font-size:14px;caret-color:#805207;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-input:focus-visible{outline:3px solid #816108;outline-offset:4px;}"
+    },
+    {
+      "name": "Held Status",
+      "kind": "chip",
+      "refersTo": "chip-warning",
+      "description": "Noninteractive labeled held purchase state.",
+      "html": "<span class=\"ds-badge\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>Needs approval</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:6px;padding:6px 7px;font-size:11px;line-height:1.25;font-weight:750;white-space:nowrap;background:#fbeac0;color:var(--warning,#805207);font-family:'Manrope Variable', 'Segoe UI', sans-serif}"
+    },
+    {
+      "name": "Policy Disclosure",
+      "kind": "custom",
+      "refersTo": "policy-disclosure",
+      "description": "Flat module with native expandable supporting information.",
+      "html": "<details class=\"ds-details\"><summary class=\"ds-summary\"><span class=\"ds-copy\"><strong>Spending policy</strong><span>Review your policy</span></span><span class=\"ds-hint\">View &amp; edit</span><svg class=\"ds-chevron\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m8 10 4 4 4-4\"/></svg></summary><div class=\"ds-content\">Your spending policy sets the limits.</div></details>",
+      "css": ".ds-details{background:var(--surface,#fff);border-radius:16px;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-summary{display:flex;align-items:center;gap:12px;padding:16px 21px;min-height:68px;cursor:pointer;list-style:none}.ds-summary::-webkit-details-marker{display:none}.ds-summary:focus-visible{outline:3px solid #816108;outline-offset:4px;}.ds-copy{display:flex;flex-direction:column;gap:5px}.ds-copy strong{font-size:13px;font-weight:750}.ds-copy>span,.ds-hint{font-size:11px;color:var(--muted,#65695f)}.ds-hint{margin-left:auto}.ds-chevron{transition:transform 180ms ease-out;flex-shrink:0}.ds-details[open] .ds-chevron{transform:rotate(180deg)}.ds-content{padding:22px 24px;border-top:1px solid var(--line,#e6e8e1);font-size:12px}@media(prefers-reduced-motion:reduce){.ds-chevron{transition:none}}"
+    },
+    {
+      "name": "Purchase Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "White structural surface with a compact section heading.",
+      "html": "<section class=\"ds-panel\"><div class=\"ds-heading\"><h2>Purchases</h2></div></section>",
+      "css": ".ds-panel{background:var(--surface,#fff);border-radius:16px;font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-heading{padding:19px 24px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px}.ds-heading h2{margin:0;font-size:20px;font-weight:750;letter-spacing:-.4px}"
+    },
+    {
+      "name": "Brand Header",
+      "kind": "nav",
+      "refersTo": "header",
+      "description": "Yellow identity header; no invented tab navigation.",
+      "html": "<header class=\"ds-header\"><div class=\"ds-header-inner\"><a class=\"ds-brand\" href=\"#\"><svg width=\"29\" height=\"29\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"11\" rx=\"2\"/><path d=\"M8 10V6a4 4 0 0 1 8 0v4M12 14v3\"/></svg><span>SpendLock <b>AI</b></span></a><span class=\"ds-workspace\">Maria’s studio</span></div></header>",
+      "css": ".ds-header{background:var(--yellow,#f6ca38);font-family:'Manrope Variable','Segoe UI',sans-serif;color:var(--ink,#242622);}.ds-header-inner{max-width:1504px;margin:0 auto;padding:0 48px;min-height:74px;display:flex;align-items:center;gap:24px}.ds-brand{display:inline-flex;gap:12px;align-items:center;text-decoration:none;color:inherit;font-size:23px;font-weight:800;letter-spacing:-.7px;white-space:nowrap}.ds-brand b{font-weight:500}.ds-brand:focus-visible{outline:3px solid #816108;outline-offset:4px;}.ds-workspace{padding-left:23px;border-left:1px solid #b89a31;font-size:14px;font-weight:700}@media(max-width:900px){.ds-workspace{display:none}}@media(max-width:620px){.ds-header-inner{padding:12px 20px;gap:10px}.ds-brand{font-size:21px;gap:8px}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Human control, clearly framed",
+    "overview": "Sunflower yellow establishes the SpendLock identity; a charcoal budget surface and quiet white modules make money and decisions easy to distinguish. Manrope, compact purchase rows and softly rounded controls give this spending workspace a direct, approachable character.\n\nSupporting evidence uses progressive disclosure so the visible decision stays clear. This is an original SpendLock system inspired by the approved banking palette; it carries no borrowed bank identity or assets.",
+    "keyCharacteristics": [
+      "Yellow identity and primary actions.",
+      "Charcoal financial emphasis, white controls, muted activity surfaces.",
+      "Compact readable amounts and expandable supporting evidence."
+    ],
+    "rules": [
+      {
+        "name": "The Color Has a Job Rule",
+        "body": "Use yellow for identity and primary actions; use green, amber and red for labeled outcome states.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flat Surface Rule",
+        "body": "Separate modules through surface tone, spacing and fine borders; the implementation uses no box shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do pair status color with text and an icon.",
+      "Do preserve visible keyboard focus and the reduced-motion override.",
+      "Do use tabular numerals for money and timestamps.",
+      "Do allow controls and supporting modules to reflow on small screens."
+    ],
+    "donts": [
+      "Don't use the brand yellow as a substitute for outcome labels.",
+      "Don't add drop shadows to the established flat module language.",
+      "Don't replace inline SVG icons with emoji or icon-font glyphs."
+    ]
+  }
+}

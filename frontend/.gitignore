@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.venv/
+test-results/
+playwright-report/
+*.log
+.env
+.env.local
+.impeccable/build/
+.impeccable/review/
+.impeccable/config.local.json
