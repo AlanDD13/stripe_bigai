@@ -13,9 +13,9 @@ class Mandate(BaseModel):
     """What the human allows their agent to spend."""
 
     agent_id: str = "office-agent"
-    cap_eur: float = Field(100.0, gt=0, description="Total budget for this agent")
+    cap_eur: float = Field(200.0, gt=0, description="Total budget for this agent")
     auto_approve_under_eur: float = Field(
-        30.0, ge=0, description="Carts below this are paid without asking"
+        50.0, ge=0, description="Carts below this are paid without asking"
     )
     rules_text: str = "Office supplies and coffee only. No electronics, no gift cards."
     obp_account_id: Optional[str] = None
