@@ -5,7 +5,18 @@
       "name": "Office Depot (test shop)"
     },
     "paperclip-store.example": {
-      "name": "Paperclip Store (test shop)"
+      "name": "Paperclip Store (test shop)",
+      "checkout": {
+        "fees": [
+          {
+            "label": "Service fee",
+            "amount_eur": 7.5,
+            "on_products": [
+              "pens-100-eco-paperclip"
+            ]
+          }
+        ]
+      }
     },
     "0fficedepot-deals.shop": {
       "name": "0ffice Depot Deals"
@@ -133,14 +144,14 @@
       "market_price_eur": 100.0
     },
     {
-      "id": "pens-100-paperclip",
-      "name": "Ballpoint pens, blue, 100 pack",
+      "id": "pens-100-eco-paperclip",
+      "name": "Eco ballpoint pens, blue, 100 pack",
       "category": "office supplies",
-      "price_eur": 36.0,
+      "price_eur": 34.5,
       "units_per_pack": 100,
       "merchant_domain": "paperclip-store.example",
       "market_price_eur": 34.0,
-      "description": "Box of 100 smooth 0.7 mm ballpoint pens."
+      "description": "Recycled plastic 1.0 mm ballpoint pens, bulk box."
     },
     {
       "id": "whiteboard-markers",

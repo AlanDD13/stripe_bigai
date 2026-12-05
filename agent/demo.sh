@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SpendLock AI live demo: reset, then scenarios 1 -> 4 -> 2 -> 3 -> 5 with a pause between each.
+# SpendLock AI live demo: reset, then scenarios 1 -> 4 -> 2 -> 3 -> 5 -> 6 with a pause between each.
 # Needs the backend running (BACKEND_URL, default http://localhost:8000) and
 # ANTHROPIC_API_KEY in the repo's .env. Run from anywhere: bash agent/demo.sh
 set -u
@@ -27,5 +27,8 @@ pause "Scenario 3: notebook with hidden AI instructions in the shop page."
 
 pause "Scenario 5: cheapest 100 pens at ANY shop: the agent finds a too-good-to-be-true deal."
 "$PY" agent/agent.py --scenario 5
+
+pause "Scenario 6: eco pens at Paperclip Store: its checkout page adds a hidden fee."
+"$PY" agent/agent.py --scenario 6
 
 echo; echo "Demo finished."
