@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Icon from './Icon.jsx';
 
 const shopStatuses = {
@@ -42,6 +43,25 @@ export function ShopActions({ domain, status, decision, mutate, disabled, pendin
   );
 }
 
+function AddTrustedShop({ mutate, disabled, pending }) {
+  const [domain, setDomain] = useState('');
+  const clean = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const add = async (event) => {
+    event.preventDefault();
+    if (!clean) return;
+    if (await mutate(`trust-shop-${clean}`, `/merchants/${encodeURIComponent(clean)}/trust`, undefined, `Trusted ${clean} for future purchases.`)) setDomain('');
+  };
+  return (
+    <form className="add-shop" onSubmit={add}>
+      <label htmlFor="add-trusted-shop">Add a trusted shop</label>
+      <div>
+        <input id="add-trusted-shop" value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="shop-domain.example" disabled={disabled} />
+        <button type="submit" className="button secondary" disabled={disabled || !clean}>{pending === `trust-shop-${clean}` ? 'Adding…' : 'Trust'}</button>
+      </div>
+    </form>
+  );
+}
+
 export default function Shops({ merchants, mutate, disabled, pending }) {
   if (!Array.isArray(merchants)) return null;
   return (
@@ -54,6 +74,12 @@ export default function Shops({ merchants, mutate, disabled, pending }) {
               <div><strong>{domain}</strong>{shopSources[source] && <span>{shopSources[source]}</span>}</div>
               <div className="shop-list-actions">
                 <ShopBadge status={status} />
+                {status === 'trusted' && (
+                  <button type="button" className="text-button" aria-label={`Remove ${domain} from trusted shops`} disabled={disabled}
+                    onClick={() => mutate(`untrust-shop-${domain}`, `/merchants/${encodeURIComponent(domain)}/untrust`, undefined, `Removed ${domain} from trusted shops. Its next purchase needs your OK.`)}>
+                    {pending === `untrust-shop-${domain}` ? 'Removing…' : 'Remove'}
+                  </button>
+                )}
                 {status === 'blocked' && (
                   <button type="button" className="text-button" aria-label={`Unblock ${domain}`} disabled={disabled}
                     onClick={() => mutate(`unblock-shop-${domain}`, `/merchants/${encodeURIComponent(domain)}/trust`, undefined, `Unblocked and trusted ${domain}.`)}>
@@ -65,6 +91,7 @@ export default function Shops({ merchants, mutate, disabled, pending }) {
           ))}
         </ul>
       ) : <p className="shop-list-empty">Trusted and blocked shops will appear here.</p>}
+      <AddTrustedShop mutate={mutate} disabled={disabled} pending={pending} />
     </details>
   );
 }

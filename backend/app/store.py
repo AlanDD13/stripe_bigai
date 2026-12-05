@@ -71,6 +71,12 @@ def set_merchant(domain: str, status: str, source: str) -> Merchant:
     return m
 
 
+def remove_merchant(domain: str) -> None:
+    with _lock:
+        merchants.pop(domain, None)
+        persist()
+
+
 def reset() -> None:
     with _lock:
         merchants.clear()

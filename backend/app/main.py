@@ -251,6 +251,10 @@ def _evaluate(cart: Cart) -> EvaluateResponse:
             if decision != Decision.refused:
                 decision = Decision.held
 
+    evidence = judge.injection_evidence(cart) if verdict is not None and verdict.reason.startswith(judge.TEXT_FILTER) else None
+    if evidence:
+        store.add_log("rules", f'Hidden text: "{evidence}"')
+
     # 3. Money
     order_id = store.new_order_id()
     pi_id = None
@@ -288,6 +292,7 @@ def _evaluate(cart: Cart) -> EvaluateResponse:
         risk_signals=shop.signals,
         quoted_total_eur=total if cart.checkout is not None else None,
         checkout_total_eur=cart.checkout.total_eur if cart.checkout is not None else None,
+        injection_evidence=evidence,
     )
     store.save_order(order)
     store.add_log("system", f"{order.order_id}: {decision.value.upper()}")
@@ -403,6 +408,18 @@ def trust_merchant(domain: str, force: bool = False) -> Merchant:
     m = store.set_merchant(d, "trusted", "human")
     store.add_log("human", f"Trusted shop {d}")
     return m
+
+
+@app.post("/merchants/{domain}/untrust", dependencies=HUMAN)
+def untrust_merchant(domain: str) -> dict:
+    """Remove a shop from the trusted list. Its next purchase is held as a new shop."""
+    d = _domain_arg(domain)
+    cur = store.merchants.get(d)
+    if cur is None or cur.status != "trusted":
+        raise HTTPException(409, f"{d} is not a trusted shop")
+    store.remove_merchant(d)
+    store.add_log("human", f"Removed {d} from trusted shops")
+    return {"domain": d, "status": "new"}
 
 
 # What each SpendLock decision means for the Stripe PaymentIntent behind it.

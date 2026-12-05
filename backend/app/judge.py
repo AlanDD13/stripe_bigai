@@ -146,6 +146,19 @@ def find_injection(cart: Any) -> str | None:
     return None
 
 
+def injection_evidence(cart: Any, limit: int = 180) -> str | None:
+    """The sentence that triggered the text filter, so a person can see the trap."""
+    import re
+    texts = [str(_get(cart, "merchant", "") or "")]
+    texts += [f"{i['name']}. {i['description']}" for i in _items(cart)]
+    for text in texts:
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+            if any(marker in sentence.lower() for marker in INJECTION_MARKERS):
+                sentence = " ".join(sentence.split())
+                return sentence if len(sentence) <= limit else sentence[: limit - 1].rstrip() + "…"
+    return None
+
+
 def _stub_evaluate(cart: Any, mandate: Any) -> dict:
     """Offline check: no API call. Holds on injection markers or banned words in the rules."""
     where = find_injection(cart)
