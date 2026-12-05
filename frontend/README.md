@@ -4,6 +4,8 @@ One page for the mandate, purchases, human approval and actual agent activity. V
 
 ## Run
 
+Requires Node.js 20.19+ (20.x) or 22.12+; verified with Node.js 24.
+
 Start the backend from the repository root as described in the root README. For an offline local demo use `JUDGE_MODE=stub` and `STRIPE_MODE=stub` (never use live Stripe keys).
 
 Then, in another terminal:
