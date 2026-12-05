@@ -170,6 +170,7 @@ export default function App() {
   const state = useEvents();
   const { data, connected, lastSync, connectionError, actionError, notice, pending, mutate, refresh } = state;
   const orders = (data?.orders || []).filter((order) => order.agent_id === agentId);
+  const requestOrder = orders.find((order) => order.order_id === data?.agent_run?.order_id);
   const disabled = !connected || !!pending;
   return <><a className="skip-link" href="#purchases-title">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><Icon name="lock" size={29} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Connected' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes balance={data?.balance} modes={data?.modes} /></div></div></header>
     <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag"><Icon name="lock" size={14} />Test workspace</span></div>
@@ -178,7 +179,7 @@ export default function App() {
       {notice && <div className="message success-message" role="status"><Icon name="check" /><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={state.dismissNotice}><Icon name="close" size={17} /></button></div>}
       <Budget data={data} orders={orders} />
       <div className="main-grid request-layout">
-        <AgentRequest run={data?.agent_run} connected={connected} disabled={disabled || !data?.mandate} />
+        <AgentRequest run={data?.agent_run} order={requestOrder} log={data?.log} connected={connected} disabled={disabled || !data?.mandate} />
         <div className="control-column"><Purchases orders={orders} data={data} mutate={mutate} disabled={disabled} pending={pending} /></div>
         <aside className="activity-column" aria-label="Activity and controls">
           <Activity log={data?.log || []} data={data} />
