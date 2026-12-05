@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 const api = 'http://127.0.0.1:8011';
+// Test setup acts as the approver; the dashboard itself gets the token from the dev proxy.
+const approver = { 'X-Approver-Token': 'playwright-approver' };
 
 test('checkout comparison shows the requested amount while approval uses the reservation', async ({ page, request }) => {
-  expect((await request.post(`${api}/reset`)).ok()).toBeTruthy();
+  expect((await request.post(`${api}/reset`, { headers: approver })).ok()).toBeTruthy();
   const response = await request.post(`${api}/evaluate-cart`, { data: {
     merchant: 'Paperclip Store', merchant_domain: 'paperclip-store.example',
     items: [{ name: 'Eco 100-pack', price_eur: 34, qty: 1 }],

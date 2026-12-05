@@ -24,7 +24,7 @@
 ### Target Customers (B2B2C / B2B)
 1. **Neobanks & Digital Retail Banks** (e.g., Revolut, Monzo, N26) building consumer "AI shopping wallets."
 2. **Corporate Spend Management Platforms** (e.g., Ramp, Brex, Pleo, Spendesk) enabling autonomous procurement agents for SMBs and enterprises.
-3. **AI Agent Frameworks & Commerce Platforms** looking to embed safe checkout rails without taking on card-scheme liability.
+3. **AI Agent Frameworks & Commerce Platforms** looking to embed checkout controls for agent-initiated payments.
 
 ### Revenue Streams
 | Tier | Model | Pricing | Target Segment |

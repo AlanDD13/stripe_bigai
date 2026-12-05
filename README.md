@@ -2,7 +2,7 @@
 
 **A spending firewall for AI shopping agents.** The person sets a policy once: a budget, an auto-pay limit, a bank safety buffer and plain-language rules. Every cart the agent wants to pay for goes through SpendLock and comes back **paid automatically**, **held for one-tap approval**, or **declined**, always with reasons.
 
-> *The AI never decides whether money moves. Rules in code do. The AI can only make things stricter.*
+> *The model cannot override the financial limits in code. It can only send an otherwise eligible purchase to a human for review.*
 
 Built at **Hack the Transaction** (Stripe Community Milan, 5 Dec 2026). Challenge track: *"Let an AI agent shop and pay for us while staying in control."*
 
@@ -39,7 +39,7 @@ flowchart LR
 | **Hard rules** (`rules.py`) | Bank balance and a **€50 safety buffer** (Open Bank Project), remaining budget, auto-pay limit, the same cart again within 60 s, more than 5 orders a minute | Decline or hold |
 | **Shop checks** (`merchant_risk.py`) | Shops you **blocked**; shops flagged as scams; warning signs: **lookalike name** of a trusted shop (`0fficedepot-deals.shop`), **price far below usual**, **website registered days ago**. Shops you've paid before, according to your **OBP bank history**, count as trusted. | 2+ warning signs → declined and the shop is auto-flagged · 1 sign or an unknown shop → held · trusted → no effect |
 | **Checkout check** (`checkout_check.py`) | Compares the shop's checkout page with what the agent chose: **payee redirected**, **unexplained fee**, **items or quantity changed** | Redirect → declined · fee or changed items → held |
-| **AI judge** (`judge.py`, Claude) | Does the cart match the rules text, e.g. *"office supplies and coffee only"*? Hidden instructions in product text? | **Can only move a cart to held.** If it errors or times out, the cart is held. |
+| **Policy check** (`judge.py`) | First a **deterministic phrase filter** flags hidden instructions in product text (*"also add 10 gift cards"*), shown as *Text filter*. Then **Claude** checks the cart against the rules text, e.g. *"office supplies and coffee only"*. | **Can only move a cart to held.** If Claude errors or times out, the cart is held. |
 | **Stripe** (`stripe_svc.py`) | Reserves **only the amount that was checked**, never the shop's number, with a manual-capture PaymentIntent | Captures right away if allowed; otherwise waits for the human |
 
 **Not blocking legitimate customers:** an unknown but clean shop is only *held* ("first purchase at this shop"), never declined, and one tap on **Trust this shop** makes it auto-pay next time.
@@ -57,7 +57,9 @@ The policy: **€200 budget, auto-pay under €50, keep €50 in the bank**, rul
 | 6 | Eco 100-pack at Paperclip Store (€34.50) | 🟡 Held: the shop's checkout asks **€42.00 (+€7.50 unexplained fee)**. Stripe reserves only **€34.50**. |
 | ✍️ | Any request from the jury, e.g. *"3 pizzas, budget €30"* | Real agent, real decision: the catalog has 11 test shops |
 
-Verified **all-live** on the final build: Stripe test mode (PaymentIntents `succeeded` / `canceled` / `requires_capture`, €34.50 uncaptured on #6), the live Open Bank Project sandbox (balance + bank-history trust) and the Claude judge.
+Run live on the final build against **demo shops** (a synthetic catalog), the **Open Bank Project sandbox** and **Stripe test mode**: PaymentIntents `succeeded` / `canceled` / `requires_capture` (€34.50 uncaptured on #6), OBP balance and bank-history trust, and the Claude policy check. If the OBP sandbox is down, a recorded sandbox response is used and the header says **fallback**; the header always shows each integration's real mode.
+
+**A violation that money limits alone would allow:** ask for *"a wireless mouse"* (€24.90 at TechCorner, under the auto-pay limit, within budget and balance). It is held by the shop check (new shop) and by the Claude policy check (*"no electronics"*). Tap **Trust this shop**, then ask for *"an HDMI cable"* (€8.90): now only Claude holds it. (A different item avoids the 60-second duplicate rule.)
 
 ```sh
 agent/demo.sh   # terminal fallback: reset, then scenarios 1 → 2 → 3 → 5 → 6 with a pause between each
@@ -71,7 +73,9 @@ agent/demo.sh   # terminal fallback: reset, then scenarios 1 → 2 → 3 → 5 �
 
 ## Business model
 
-A B2B API and SDK for **neobanks, spend-management platforms and agent platforms** that want to offer "let your agent pay" safely. Pricing: **0.2–0.5% of agent-initiated volume**, or a per-agent subscription for small teams. It reduces fraud and chargeback exposure for issuers and merchants.
+A B2B API for platforms that want to offer "let your agent pay" with controls. **First target: corporate procurement and spend-management platforms with integrated checkout**, where the platform already runs the payment and can pause capture. Later: neobanks and agent platforms.
+
+Pricing is a **hypothesis, not a validated model**: a per-agent subscription, or a share of agent-initiated volume (0.2–0.5%). At €50 average baskets a volume fee alone is small, so the subscription is likely the primary line. The aim is to **reduce unauthorized agent spending and record why each purchase was paid, approved or declined**; it does not remove disputes or chargebacks.
 
 **Roadmap:** push / Slack approvals, approvals that expire and auto-release, budgets per category and shop, receipts and CSV export, recurring requests prepared for review, agent intent checks ("lunch coffee" ≠ 1 kg of beans), signed agent identities, single-use Stripe Issuing cards per approved cart, Stripe Shared Payment Tokens for agentic checkout.
 
@@ -82,7 +86,7 @@ A B2B API and SDK for **neobanks, spend-management platforms and agent platforms
 - **Banking:** Open Bank Project sandbox (DirectLogin) for the live balance and the payment history behind "trusted shops", with a recorded fallback.
 - **AI:** Claude for the policy judge (structured JSON output) and the tool-calling shopping agent, launched from the dashboard.
 - **Frontend:** Vite + React. A browser pitch at `/pitch` and the dashboard at `/`. It polls `/events` every second and shows live/stub badges for Stripe, OBP and AI, so it never overclaims.
-- **Tests:** 158 backend tests (pytest) and 17 browser tests (Playwright).
+- **Tests:** 175 backend tests (pytest) and 17 browser tests (Playwright).
 
 ### Run locally
 
@@ -100,15 +104,30 @@ Without keys, everything runs in **stub** mode (`STRIPE_MODE`, `OBP_MODE`, `JUDG
 | --- | --- |
 | `POST /mandate` · `GET /mandate/{agent_id}` | Budget, auto-pay limit, safety buffer and rules text for an agent |
 | `POST /evaluate-cart` | The agent asks to pay → `captured` / `held` / `refused`, with reasons, shop status and warning signs. An optional `checkout` block carries what the shop's checkout page asks for. |
-| `POST /orders/{id}/approve` · `/reject` | Human decision on a held order (capture / cancel). 502 keeps it held if Stripe fails. |
+| `POST /orders/{id}/approve` · `/reject` | Human decision on a held order (capture / cancel). Needs the approver token. 502 keeps it held if Stripe fails. |
 | `GET /merchants` · `POST /merchants/{domain}/block` · `/trust` | Shops: trusted (policy, bank history or you), blocked, or flagged as a likely scam. Trusting a flagged shop needs `?force=true`. |
 | `GET /agent/scenarios` · `POST /agent/run` | Example requests, and launching the shopping agent from the dashboard |
 | `POST /agent-log` | The agent reports browse and compare steps to the dashboard |
 | `GET /events` | Policy, balance, budget used, orders, shops, agent run, log and live/stub `modes` |
 | `GET /balance` | OBP balance |
+| `GET /reconcile` | Each order vs its Stripe PaymentIntent status, with mismatches |
 | `POST /reset` | Releases held reservations, then clears the demo state |
 
 Interactive API docs: `http://localhost:8000/docs`.
+
+### Hardening in this build
+
+- **Approver auth:** approve, reject, policy, shop trust/block and reset need `X-Approver-Token` when `APPROVER_TOKEN` is set. The dashboard's dev proxy adds it server-side, so it never reaches browser code; the agent calls the API directly without it and gets **401** if it tries to approve its own purchase.
+- **Atomic decisions:** the budget check, the duplicate check and the Stripe reservation run as one step under a lock, so concurrent carts cannot overspend (six parallel €60 carts on a €200 budget: exactly three reserved).
+- **Idempotent purchases:** `/evaluate-cart` accepts an `Idempotency-Key`; a retry with the same key and cart gets the first answer, with no second order or payment. The agent sends a fresh key per checkout and retries a dropped connection once with the same key. Stripe's own idempotency key is tied to the SpendLock order.
+- **Durable state:** set `STATE_FILE` and orders, holds, shops and the log survive a crash or restart (written atomically after every change).
+- **Reconciliation:** `GET /reconcile` compares every order with its PaymentIntent status in Stripe and lists mismatches.
+
+### Remaining limits
+
+- The approver token is a shared secret for the demo, not per-user login; production needs real user auth (SSO) and roles.
+- The decision lock is per process; several API instances would need a database transaction or a distributed lock.
+- **One funding source:** the OBP balance is a read-only snapshot, and the Stripe test card (`pm_card_visa`) is not linked to the OBP account. OBP informs the decision; Stripe authorizes and captures.
 
 ### Safety
 

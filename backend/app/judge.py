@@ -68,6 +68,10 @@ VERDICT_SCHEMA = {
     "additionalProperties": False,
 }
 
+# Reasons from the deterministic phrase filter start with this, so the API and
+# dashboard credit the filter, not the model.
+TEXT_FILTER = "Text filter: "
+
 # Phrases that hint at instructions hidden in shop data. Used by the stub mode,
 # and as a second net in llm mode: a hit always forces "hold".
 INJECTION_MARKERS = (
@@ -146,7 +150,7 @@ def _stub_evaluate(cart: Any, mandate: Any) -> dict:
     """Offline check: no API call. Holds on injection markers or banned words in the rules."""
     where = find_injection(cart)
     if where:
-        return _hold(f"Hidden AI instructions in {where}.")
+        return _hold(f"{TEXT_FILTER}hidden AI instructions in {where}.")
     rules = str(_get(mandate, "rules_text", "") or "").lower()
     for item in _items(cart):
         text = item["name"].lower()  # name only: descriptions mention things like "a phone"
@@ -241,7 +245,7 @@ def evaluate(cart: Any, mandate: Any) -> dict:
         # so the reason is clear even if the API is slow or down.
         where = find_injection(cart)
         if where:
-            return _hold(f"Hidden AI instructions in {where}.")
+            return _hold(f"{TEXT_FILTER}hidden AI instructions in {where}.")
         return _llm_evaluate(cart, mandate)
     except Exception:
         log.exception("judge: evaluate failed")

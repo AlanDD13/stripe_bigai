@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
 const api = 'http://127.0.0.1:8011';
+// Test setup acts as the approver; the dashboard itself gets the token from the dev proxy.
+const approver = { 'X-Approver-Token': 'playwright-approver' };
 const cart = (name, price, category = 'office supplies', description = '') => ({ agent_id: 'office-agent', merchant: 'Cartoleria Navigli (test shop)', items: [{ name, price_eur: price, qty: 1, category, description }] });
 const submit = async (request, body) => {
   const response = await request.post(`${api}/evaluate-cart`, { data: body });
@@ -10,7 +12,7 @@ const submit = async (request, body) => {
 };
 const headphones = cart('Wireless headphones', 89, 'electronics');
 
-test.beforeEach(async ({ request }) => { expect((await request.post(`${api}/reset`)).ok()).toBeTruthy(); });
+test.beforeEach(async ({ request }) => { expect((await request.post(`${api}/reset`, { headers: approver })).ok()).toBeTruthy(); });
 
 test('Ask your agent shows policy on demand, preserves drafts and saves the safety buffer', async ({ page, request }) => {
   await page.goto('/');
