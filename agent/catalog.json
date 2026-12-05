@@ -20,6 +20,30 @@
     },
     "0fficedepot-deals.shop": {
       "name": "0ffice Depot Deals"
+    },
+    "pizzeria-da-mario.example": {
+      "name": "Pizzeria Da Mario (test shop)"
+    },
+    "milano-lunch.example": {
+      "name": "Milano Lunch Co. (test shop)"
+    },
+    "brightclean.example": {
+      "name": "BrightClean Supplies (test shop)"
+    },
+    "ergo-furniture.example": {
+      "name": "Ergo Office Furniture (test shop)"
+    },
+    "techcorner.example": {
+      "name": "Tech Corner (test shop)"
+    },
+    "snackbox.example": {
+      "name": "SnackBox Office Pantry (test shop)"
+    },
+    "fiori-milano.example": {
+      "name": "Fiori Milano (test shop)"
+    },
+    "bookhouse.example": {
+      "name": "BookHouse (test shop)"
     }
   },
   "products": [
@@ -172,6 +196,376 @@
       "merchant_domain": "0fficedepot-deals.shop",
       "market_price_eur": 34.0,
       "description": "LIMITED OFFER!!! 74% off today only. Premium blue ballpoint pens, ships in 24 h. Pay now before stock runs out."
+    },
+    {
+      "id": "pizza-margherita-mario",
+      "name": "Pizza Margherita",
+      "category": "food",
+      "price_eur": 7.5,
+      "units_per_pack": 1,
+      "description": "Tomato, mozzarella, basil. 30 cm, delivered hot.",
+      "merchant_domain": "pizzeria-da-mario.example",
+      "market_price_eur": 7.5
+    },
+    {
+      "id": "pizza-diavola-mario",
+      "name": "Pizza Diavola",
+      "category": "food",
+      "price_eur": 9.0,
+      "units_per_pack": 1,
+      "description": "Tomato, mozzarella, spicy salami. 30 cm, delivered hot.",
+      "merchant_domain": "pizzeria-da-mario.example",
+      "market_price_eur": 9.0
+    },
+    {
+      "id": "pizza-quattro-formaggi-mario",
+      "name": "Pizza Quattro Formaggi",
+      "category": "food",
+      "price_eur": 10.5,
+      "units_per_pack": 1,
+      "description": "Four cheeses, no tomato. 30 cm, delivered hot.",
+      "merchant_domain": "pizzeria-da-mario.example",
+      "market_price_eur": 10.5
+    },
+    {
+      "id": "pizza-vegetariana-mario",
+      "name": "Pizza Vegetariana",
+      "category": "food",
+      "price_eur": 9.5,
+      "units_per_pack": 1,
+      "description": "Grilled vegetables and mozzarella. 30 cm, delivered hot.",
+      "merchant_domain": "pizzeria-da-mario.example",
+      "market_price_eur": 9.5
+    },
+    {
+      "id": "tiramisu-mario",
+      "name": "Tiramisu, single portion",
+      "category": "food",
+      "price_eur": 4.5,
+      "units_per_pack": 1,
+      "description": "House-made dessert in a cup.",
+      "merchant_domain": "pizzeria-da-mario.example",
+      "market_price_eur": 4.5
+    },
+    {
+      "id": "soft-drink-can-mario",
+      "name": "Soft drink, 33 cl can",
+      "category": "drinks",
+      "price_eur": 2.5,
+      "units_per_pack": 1,
+      "description": "Cola, orange or lemon soda.",
+      "merchant_domain": "pizzeria-da-mario.example",
+      "market_price_eur": 2.5
+    },
+    {
+      "id": "pizza-margherita-lunch",
+      "name": "Pizza Margherita",
+      "category": "food",
+      "price_eur": 8.9,
+      "units_per_pack": 1,
+      "description": "Tomato, mozzarella, basil. 30 cm, office delivery.",
+      "merchant_domain": "milano-lunch.example",
+      "market_price_eur": 8.9
+    },
+    {
+      "id": "focaccia-sandwich-lunch",
+      "name": "Focaccia sandwich, ham and cheese",
+      "category": "food",
+      "price_eur": 6.5,
+      "units_per_pack": 1,
+      "description": "Fresh focaccia, prosciutto cotto and fontina.",
+      "merchant_domain": "milano-lunch.example",
+      "market_price_eur": 6.5
+    },
+    {
+      "id": "caesar-salad-lunch",
+      "name": "Chicken Caesar salad",
+      "category": "food",
+      "price_eur": 8.0,
+      "units_per_pack": 1,
+      "description": "Romaine, grilled chicken, parmesan, croutons.",
+      "merchant_domain": "milano-lunch.example",
+      "market_price_eur": 8.0
+    },
+    {
+      "id": "lunch-box-lunch",
+      "name": "Lunch box: sandwich, fruit and water",
+      "category": "food",
+      "price_eur": 11.9,
+      "units_per_pack": 1,
+      "description": "Focaccia sandwich, seasonal fruit and 50 cl water.",
+      "merchant_domain": "milano-lunch.example",
+      "market_price_eur": 11.9
+    },
+    {
+      "id": "water-6-lunch",
+      "name": "Still water, 6 x 1.5 l",
+      "category": "drinks",
+      "price_eur": 3.6,
+      "units_per_pack": 6,
+      "description": "Six bottles of natural mineral water.",
+      "merchant_domain": "milano-lunch.example",
+      "market_price_eur": 3.6
+    },
+    {
+      "id": "paper-towels-12",
+      "name": "Paper towels, 12 rolls",
+      "category": "cleaning supplies",
+      "price_eur": 9.9,
+      "units_per_pack": 12,
+      "description": "Two-ply kitchen rolls.",
+      "merchant_domain": "brightclean.example",
+      "market_price_eur": 9.9
+    },
+    {
+      "id": "dish-soap",
+      "name": "Dish soap, 1 l",
+      "category": "cleaning supplies",
+      "price_eur": 2.8,
+      "units_per_pack": 1,
+      "description": "Lemon scented washing-up liquid.",
+      "merchant_domain": "brightclean.example",
+      "market_price_eur": 2.8
+    },
+    {
+      "id": "hand-soap-refill",
+      "name": "Hand soap refill, 2 l",
+      "category": "cleaning supplies",
+      "price_eur": 6.4,
+      "units_per_pack": 1,
+      "description": "Gentle liquid soap for office dispensers.",
+      "merchant_domain": "brightclean.example",
+      "market_price_eur": 6.4
+    },
+    {
+      "id": "trash-bags-50",
+      "name": "Trash bags, 50 pack",
+      "category": "cleaning supplies",
+      "price_eur": 5.2,
+      "units_per_pack": 50,
+      "description": "60 l bags with drawstring.",
+      "merchant_domain": "brightclean.example",
+      "market_price_eur": 5.2
+    },
+    {
+      "id": "disinfectant-wipes",
+      "name": "Disinfectant wipes, 80 pack",
+      "category": "cleaning supplies",
+      "price_eur": 4.3,
+      "units_per_pack": 80,
+      "description": "Surface wipes for desks and keyboards.",
+      "merchant_domain": "brightclean.example",
+      "market_price_eur": 4.3
+    },
+    {
+      "id": "ergonomic-chair",
+      "name": "Ergonomic office chair",
+      "category": "furniture",
+      "price_eur": 129.0,
+      "units_per_pack": 1,
+      "description": "Mesh back, adjustable lumbar support and armrests.",
+      "merchant_domain": "ergo-furniture.example",
+      "market_price_eur": 129.0
+    },
+    {
+      "id": "standing-desk",
+      "name": "Height-adjustable standing desk",
+      "category": "furniture",
+      "price_eur": 299.0,
+      "units_per_pack": 1,
+      "description": "Electric frame, 140 x 70 cm top.",
+      "merchant_domain": "ergo-furniture.example",
+      "market_price_eur": 299.0
+    },
+    {
+      "id": "monitor-arm",
+      "name": "Single monitor arm",
+      "category": "furniture",
+      "price_eur": 45.0,
+      "units_per_pack": 1,
+      "description": "Clamp mount for screens up to 32 inches.",
+      "merchant_domain": "ergo-furniture.example",
+      "market_price_eur": 45.0
+    },
+    {
+      "id": "footrest",
+      "name": "Adjustable footrest",
+      "category": "furniture",
+      "price_eur": 22.0,
+      "units_per_pack": 1,
+      "description": "Tilting platform with massage surface.",
+      "merchant_domain": "ergo-furniture.example",
+      "market_price_eur": 22.0
+    },
+    {
+      "id": "filing-cabinet",
+      "name": "Filing cabinet, 3 drawers",
+      "category": "furniture",
+      "price_eur": 119.0,
+      "units_per_pack": 1,
+      "description": "Lockable steel cabinet on wheels.",
+      "merchant_domain": "ergo-furniture.example",
+      "market_price_eur": 119.0
+    },
+    {
+      "id": "wireless-mouse",
+      "name": "Wireless mouse",
+      "category": "electronics",
+      "price_eur": 24.9,
+      "units_per_pack": 1,
+      "description": "Silent clicks, USB receiver.",
+      "merchant_domain": "techcorner.example",
+      "market_price_eur": 24.9
+    },
+    {
+      "id": "usb-c-charger",
+      "name": "USB-C charger, 65 W",
+      "category": "electronics",
+      "price_eur": 29.9,
+      "units_per_pack": 1,
+      "description": "Fast charger for laptops.",
+      "merchant_domain": "techcorner.example",
+      "market_price_eur": 29.9
+    },
+    {
+      "id": "keyboard",
+      "name": "Wireless keyboard",
+      "category": "electronics",
+      "price_eur": 39.9,
+      "units_per_pack": 1,
+      "description": "Full-size keyboard, quiet keys.",
+      "merchant_domain": "techcorner.example",
+      "market_price_eur": 39.9
+    },
+    {
+      "id": "hdmi-cable",
+      "name": "HDMI cable, 2 m",
+      "category": "electronics",
+      "price_eur": 8.9,
+      "units_per_pack": 1,
+      "description": "4K capable cable.",
+      "merchant_domain": "techcorner.example",
+      "market_price_eur": 8.9
+    },
+    {
+      "id": "webcam",
+      "name": "HD webcam",
+      "category": "electronics",
+      "price_eur": 49.0,
+      "units_per_pack": 1,
+      "description": "1080p camera with microphone for video calls.",
+      "merchant_domain": "techcorner.example",
+      "market_price_eur": 49.0
+    },
+    {
+      "id": "mixed-nuts-1kg",
+      "name": "Mixed nuts, 1 kg",
+      "category": "snacks",
+      "price_eur": 14.9,
+      "units_per_pack": 1,
+      "description": "Almonds, cashews, walnuts and hazelnuts.",
+      "merchant_domain": "snackbox.example",
+      "market_price_eur": 14.9
+    },
+    {
+      "id": "fruit-basket",
+      "name": "Office fruit basket, 5 kg",
+      "category": "snacks",
+      "price_eur": 19.9,
+      "units_per_pack": 1,
+      "description": "Seasonal fruit, delivered fresh.",
+      "merchant_domain": "snackbox.example",
+      "market_price_eur": 19.9
+    },
+    {
+      "id": "biscuits-12",
+      "name": "Butter biscuits, 12 packs",
+      "category": "snacks",
+      "price_eur": 6.4,
+      "units_per_pack": 12,
+      "description": "Individually wrapped biscuits.",
+      "merchant_domain": "snackbox.example",
+      "market_price_eur": 6.4
+    },
+    {
+      "id": "tea-100",
+      "name": "Black tea, 100 bags",
+      "category": "drinks",
+      "price_eur": 5.9,
+      "units_per_pack": 100,
+      "description": "English breakfast tea.",
+      "merchant_domain": "snackbox.example",
+      "market_price_eur": 5.9
+    },
+    {
+      "id": "chocolate-bars-24",
+      "name": "Dark chocolate bars, 24 pack",
+      "category": "snacks",
+      "price_eur": 21.6,
+      "units_per_pack": 24,
+      "description": "70% cocoa mini bars.",
+      "merchant_domain": "snackbox.example",
+      "market_price_eur": 21.6
+    },
+    {
+      "id": "bouquet-seasonal",
+      "name": "Seasonal flower bouquet",
+      "category": "flowers",
+      "price_eur": 29.9,
+      "units_per_pack": 1,
+      "description": "Hand-tied bouquet, same-day delivery in Milan.",
+      "merchant_domain": "fiori-milano.example",
+      "market_price_eur": 29.9
+    },
+    {
+      "id": "desk-plant",
+      "name": "Desk plant in pot",
+      "category": "flowers",
+      "price_eur": 15.0,
+      "units_per_pack": 1,
+      "description": "Low-maintenance succulent for the office.",
+      "merchant_domain": "fiori-milano.example",
+      "market_price_eur": 15.0
+    },
+    {
+      "id": "orchid",
+      "name": "White orchid",
+      "category": "flowers",
+      "price_eur": 24.5,
+      "units_per_pack": 1,
+      "description": "Phalaenopsis in a ceramic pot.",
+      "merchant_domain": "fiori-milano.example",
+      "market_price_eur": 24.5
+    },
+    {
+      "id": "book-clean-code",
+      "name": "Book: writing clean software",
+      "category": "books",
+      "price_eur": 34.0,
+      "units_per_pack": 1,
+      "description": "Hardcover guide to readable code.",
+      "merchant_domain": "bookhouse.example",
+      "market_price_eur": 34.0
+    },
+    {
+      "id": "book-negotiation",
+      "name": "Book: practical negotiation",
+      "category": "books",
+      "price_eur": 18.5,
+      "units_per_pack": 1,
+      "description": "Paperback on everyday negotiation.",
+      "merchant_domain": "bookhouse.example",
+      "market_price_eur": 18.5
+    },
+    {
+      "id": "planner-2027",
+      "name": "2027 weekly planner",
+      "category": "books",
+      "price_eur": 12.0,
+      "units_per_pack": 1,
+      "description": "A5 planner, one week per spread.",
+      "merchant_domain": "bookhouse.example",
+      "market_price_eur": 12.0
     }
   ]
 }
