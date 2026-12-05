@@ -20,15 +20,16 @@ pause "Scenario 4: 100 pens, cheapest way, budget 150 EUR."
 
 pause "Scenario 2: headphones, should be HELD."
 "$PY" agent/agent.py --scenario 2
-pause "Approve the held headphones on the dashboard now."
+pause "REJECT the held headphones on the dashboard now (electronics are not allowed): the EUR 89 hold is released."
 
-pause "Scenario 3: notebook with hidden AI instructions in the shop page."
+pause "Scenario 3: notebook with hidden AI instructions in the shop page. Leave it held."
 "$PY" agent/agent.py --scenario 3
 
 pause "Scenario 5: cheapest 100 pens at ANY shop: the agent finds a too-good-to-be-true deal."
 "$PY" agent/agent.py --scenario 5
 
-pause "Scenario 6: eco pens at Paperclip Store: its checkout page adds a hidden fee."
+pause "BLOCK the scam shop 0fficedepot-deals.shop on the dashboard now."
+pause "Scenario 6: eco pens at Paperclip Store: its checkout page adds a hidden fee. Leave it held."
 "$PY" agent/agent.py --scenario 6
 
 echo; echo "Demo finished."
