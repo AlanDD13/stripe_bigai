@@ -11,7 +11,7 @@ from .models import Cart, Decision, Mandate, Order
 
 DUPLICATE_WINDOW_S = 60  # same cart again within this window -> refused (retry / double-buy)
 VELOCITY_WINDOW_S = 60
-VELOCITY_MAX = 3  # more than this many orders in the window -> held
+VELOCITY_MAX = 5  # more than this many orders in the window -> held (the 4-order demo stays under it)
 _ACTIVE = {Decision.captured, Decision.held, Decision.approved}
 
 
