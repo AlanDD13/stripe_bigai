@@ -21,6 +21,8 @@ _STUB_TRANSACTIONS = (
     {"description": "Coffee beans - Lavazza", "amount": -14.50, "currency": "EUR"},
     {"description": "Salary", "amount": 1800.00, "currency": "EUR"},
 )
+# Bank and account routing for the synthetic payee in the SpendLock demo bank.
+_DEMO_MERCHANT_ROUTES = {("sl.26.it", "AccountNumber", "2612050001"): "officedepot.example"}
 _client = httpx.Client(timeout=3.0, follow_redirects=False)
 _login_lock = Lock()
 _balance_source: ContextVar[Optional[str]] = ContextVar("obp_balance_source", default=None)
@@ -146,12 +148,39 @@ def get_balance(account_id: Optional[str]) -> dict:
 def get_recent_transactions(account_id: Optional[str], limit: int = 10) -> list[dict]:
     if limit <= 0:
         return []
-    source = _configured_mode()
-    if source == "stub":
+    if _configured_mode() == "stub":
         return [row.copy() for row in _STUB_TRANSACTIONS[:limit]]
 
+    return [
+        {"description": row["details"].get("description") or "", **_amount(row["details"]["value"])}
+        for row in _recent_transaction_rows(account_id, limit)
+    ]
+
+
+def get_known_merchants(account_id: Optional[str]) -> list[str]:
+    """Return demo merchant domains matched to the payees of outgoing OBP payments."""
+    if _configured_mode() == "stub":
+        return []
+
+    known = set()
+    for row in _recent_transaction_rows(account_id, limit=100):
+        counterparty = row.get("other_account") or {}
+        bank = counterparty.get("bank_routing") or {}
+        if bank.get("scheme") != "OBP":
+            continue
+        payment = _amount(row["details"]["value"])
+        if payment["amount"] >= 0 or payment["currency"] != "EUR":
+            continue
+        for route in counterparty.get("account_routings") or []:
+            domain = _DEMO_MERCHANT_ROUTES.get((bank.get("address"), route.get("scheme"), route.get("address")))
+            if domain:
+                known.add(domain)
+    return sorted(known)
+
+
+def _recent_transaction_rows(account_id: Optional[str], limit: int) -> list[dict]:
     bank, account = _account_ids(account_id)
-    if source == "live":
+    if _configured_mode() == "live":
         bank_path, account_path = _segments(bank, account)
         try:
             payload = _read(
@@ -163,7 +192,4 @@ def get_recent_transactions(account_id: Optional[str], limit: int = 10) -> list[
     else:
         payload = _recording(bank, account)
 
-    return [
-        {"description": row["details"].get("description") or "", **_amount(row["details"]["value"])}
-        for row in payload["transactions"][:limit]
-    ]
+    return payload["transactions"][:limit]
