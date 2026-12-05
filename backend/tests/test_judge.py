@@ -9,8 +9,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import anthropic
-import httpx2
 import pytest
+
+# anthropic 0.x is built on httpx, 1.x and later on httpx2. Use whichever the
+# installed SDK depends on, so the tests run on both.
+try:
+    import httpx2 as httpx
+except ImportError:
+    import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import judge  # noqa: E402
@@ -97,8 +103,8 @@ def test_injection_forces_hold_even_if_model_allows(fake):
         {"text": "", "stop_reason": "refusal"},
         {"text": "", "stop_reason": "max_tokens"},
         {"exc": RuntimeError("boom")},
-        {"exc": anthropic.APITimeoutError(request=httpx2.Request("POST", "https://api.anthropic.com"))},
-        {"exc": anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))},
+        {"exc": anthropic.APITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com"))},
+        {"exc": anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))},
     ],
 )
 def test_every_failure_holds(fake, kw):
