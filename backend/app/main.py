@@ -274,5 +274,7 @@ def reset() -> dict:
     if failed:  # don't wipe state that still has money reserved
         raise HTTPException(502, f"Could not release reservations for {failed}; state kept")
     store.reset()
+    if agent_runner is not None:
+        agent_runner.reset()  # clear the last finished run from the chat panel
     _seed()
     return {"ok": True}

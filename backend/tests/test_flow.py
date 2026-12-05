@@ -205,3 +205,12 @@ def test_agent_run_garbage_shows_failed_not_crash(client, monkeypatch):
     monkeypatch.setattr(main, "agent_runner", fake)
     r = client.get("/events")
     assert r.status_code == 200 and r.json()["agent_run"]["state"] == "failed"
+
+
+def test_reset_clears_finished_agent_run(client, monkeypatch):
+    calls = []
+    fake = type("R", (), {"current_run": staticmethod(lambda: {"state": "idle"}),
+                          "reset": staticmethod(lambda: calls.append(1))})
+    monkeypatch.setattr(main, "agent_runner", fake)
+    assert client.post("/reset").status_code == 200
+    assert calls == [1]
