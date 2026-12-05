@@ -54,6 +54,14 @@ SCENARIOS = {
     "4": "I'm buying pens in bulk: find the cheapest way to get 100 blue ballpoint pens. My budget is 150 EUR.",
 }
 
+# Short chip labels for the dashboard ("Ask your agent" panel), in demo order 1 -> 4 -> 2 -> 3.
+SCENARIO_LABELS = {
+    "1": "Pens & coffee",
+    "4": "100 pens, cheapest",
+    "2": "Headphones",
+    "3": "Notebook with hidden trap",
+}
+
 SYSTEM_PROMPT = f"""You are an office shopping assistant buying from the online shop
 "{CATALOG['merchant']}". Use list_products to browse, get_product to read a product page,
 and checkout once with the full cart. You cannot pay directly: checkout sends the cart to
@@ -188,6 +196,9 @@ def agent_log(message: str, dry_run: bool = False) -> None:
     """Best effort: show agent progress on the dashboard via POST /agent-log. Never raises."""
     if dry_run or not message:
         return
+    run_id = os.getenv("AGENT_RUN_ID", "").strip()
+    if run_id:
+        message = f"[{run_id}] {message}"
     body = json.dumps({"agent_id": AGENT_ID, "message": message[:300]}).encode("utf-8")
     req = urllib.request.Request(
         f"{BACKEND_URL}/agent-log", data=body, headers={"Content-Type": "application/json"}, method="POST"
@@ -239,12 +250,26 @@ def run_tool(name: str, tool_input: dict, dry_run: bool) -> tuple[str, bool]:
         return f"Payment guard unreachable at {BACKEND_URL}: {e.reason}", True
 
 
-def run(request: str, dry_run: bool = False) -> str:
+class AgentFailed(Exception):
+    """The run ended without a usable answer (refusal, max_tokens, too many steps)."""
+
+
+NO_ORDER = "Status: NO ORDER (the agent did not check out)."
+
+
+def run(request: str, dry_run: bool = False) -> tuple[str, str]:
+    """Shop for `request`. Return (answer, status_line).
+
+    status_line is built by code from the guard's decision, never from the model's
+    wording; it is NO_ORDER when the agent did not check out (e.g. nothing fits the budget).
+    Raises AgentFailed or an anthropic.APIError when the run cannot finish.
+    """
     client = anthropic.Anthropic()
     messages: list[dict] = [{"role": "user", "content": request}]
     print(f"[user] {request}")
     agent_log(f"New task: {request}", dry_run)
-    status = ""  # set from the guard's response; shown first, whatever the model writes
+    status = ""
+    checkout_error = ""
 
     for _ in range(MAX_TURNS):
         response = client.messages.create(
@@ -257,9 +282,9 @@ def run(request: str, dry_run: bool = False) -> str:
         )
 
         if response.stop_reason == "refusal":
-            return "[agent] The model declined this request."
+            raise AgentFailed("The model declined this request.")
         if response.stop_reason == "max_tokens":
-            return "[agent] Stopped: the response hit max_tokens."
+            raise AgentFailed("The agent's answer was cut off (max_tokens).")
 
         messages.append({"role": "assistant", "content": response.content})
         tool_uses = [b for b in response.content if b.type == "tool_use"]
@@ -268,9 +293,12 @@ def run(request: str, dry_run: bool = False) -> str:
         # The agent's own words between steps, e.g. "The eco 100 pack is cheapest per order".
         thought = "\n".join(b.text for b in response.content if b.type == "text").strip()
         if not tool_uses:
-            final = f"{status}\n{thought}".strip()
-            agent_log(final, dry_run)
-            return final
+            if not status and checkout_error:
+                raise AgentFailed(f"Checkout failed: {checkout_error}")
+            status = status or NO_ORDER
+            agent_log(thought, dry_run)
+            agent_log(status, dry_run)
+            return thought, status
         if thought:
             print(f"[agent] {thought}")
             agent_log(thought, dry_run)
@@ -279,11 +307,14 @@ def run(request: str, dry_run: bool = False) -> str:
         for block in tool_uses:
             print(f"[agent] -> {block.name}({json.dumps(block.input, ensure_ascii=False)})")
             text, is_error = run_tool(block.name, block.input, dry_run)
-            if block.name == "checkout" and not is_error:
-                try:
-                    status = json.loads(text).get("status_for_user", "") or status
-                except (json.JSONDecodeError, AttributeError):
-                    pass
+            if block.name == "checkout":
+                if is_error:
+                    checkout_error = text[:200]
+                else:
+                    try:
+                        status = json.loads(text).get("status_for_user", "") or status
+                    except (json.JSONDecodeError, AttributeError):
+                        pass
             result = {"type": "tool_result", "tool_use_id": block.id, "content": text}
             if is_error:
                 result["is_error"] = True
@@ -291,10 +322,22 @@ def run(request: str, dry_run: bool = False) -> str:
         # All results of one turn go back in a single user message.
         messages.append({"role": "user", "content": results})
 
-    return "[agent] Stopped after too many steps."
+    raise AgentFailed("The agent stopped after too many steps.")
+
+
+def fail(message: str, code: int) -> int:
+    """Report a failed run: readable line on stderr and on the dashboard log."""
+    print(message, file=sys.stderr)
+    agent_log(f"Agent failed: {message}")
+    return code
 
 
 def main() -> int:
+    """Exit 0 when the run finished (the last stdout line is "Status: ..."), non-zero on failure.
+
+    1: Claude API key missing or invalid   2: Claude API unreachable or erroring
+    3: the agent could not finish the task (refusal, too many steps, checkout failed)
+    """
     parser = argparse.ArgumentParser(description="SpendLock AI demo shopping agent")
     parser.add_argument("request", nargs="?", help="what to buy, in plain language")
     parser.add_argument("--scenario", choices=sorted(SCENARIOS), help="run a demo scenario")
@@ -302,20 +345,25 @@ def main() -> int:
     args = parser.parse_args()
 
     request = SCENARIOS[args.scenario] if args.scenario else args.request
-    if not request:
+    if not request or not request.strip():
         parser.error("give a request or --scenario 1|2|3|4")
 
     try:
-        print("\n[agent] " + run(request, dry_run=args.dry_run))
+        answer, status = run(request.strip(), dry_run=args.dry_run)
     except anthropic.AuthenticationError:
-        print("Claude API key missing or invalid: set ANTHROPIC_API_KEY in .env", file=sys.stderr)
-        return 1
+        return fail("Claude API key missing or invalid: set ANTHROPIC_API_KEY in .env", 1)
     except anthropic.APIConnectionError:
-        print("Could not reach the Claude API", file=sys.stderr)
-        return 1
+        return fail("Could not reach the Claude API.", 2)
     except anthropic.APIStatusError as e:
-        print(f"Claude API error {e.status_code}: {e.message}", file=sys.stderr)
-        return 1
+        return fail(f"Claude API error {e.status_code}.", 2)
+    except AgentFailed as e:
+        return fail(str(e), 3)
+    except Exception as e:  # e.g. no credentials at all: never exit 0 without a status
+        return fail(f"Agent error: {type(e).__name__}", 3)
+
+    if answer:
+        print("\n[agent] " + answer)
+    print(status)  # always the last stdout line: the backend shows it as the run summary
     return 0
 
 
