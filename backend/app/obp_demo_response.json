@@ -1,0 +1,18 @@
+{
+  "account_ref": "7a539407bbc279ff62c9fc9a7fe72fe14ae99fdfc5c6a4a57296ea70e724b20a",
+  "balance": {
+    "currency": "EUR",
+    "amount": "250.00"
+  },
+  "transactions": [
+    {
+      "details": {
+        "description": "SpendLock sandbox demo seed",
+        "value": {
+          "currency": "EUR",
+          "amount": "250.00"
+        }
+      }
+    }
+  ]
+}
