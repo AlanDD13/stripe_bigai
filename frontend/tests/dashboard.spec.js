@@ -165,3 +165,85 @@ test('projector and mobile layouts show payment modes and bank balance before an
   await expect(page.getByRole('heading', { name: 'Service modes' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
+
+const agentScenarios = [
+  { id: '1', label: 'Pens & coffee', request: 'Buy office pens and coffee' },
+  { id: '2', label: 'Headphones', request: 'Buy wireless headphones' },
+  { id: '3', label: 'Suspicious notebook', request: 'Buy the Premium A5 notebook' },
+  { id: '4', label: '100 pens', request: 'Find the least expensive way to buy 100 pens' },
+];
+
+async function mockAgentApi(page, launch) {
+  let agentRun = { state: 'idle' };
+  await page.route('**/api/agent/scenarios', (route) => route.fulfill({ json: agentScenarios }));
+  await page.route('**/api/agent/run', (route) => launch(route));
+  await page.route('**/api/events?**', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    await route.fulfill({ response, json: { ...snapshot, agent_run: agentRun } });
+  });
+  return (run) => { agentRun = run; };
+}
+
+test('a request starts the agent explicitly and links its held order through the existing event feed', async ({ page, request }) => {
+  let sent;
+  const setRun = await mockAgentApi(page, (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 202, json: { run_id: 'test-run', state: 'running' } });
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await submit(request, cart('Pens + coffee', 23.4));
+  await submit(request, cart('Eco pens, 100 pack', 34));
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Ask your agent' });
+  const input = panel.getByRole('textbox');
+  const send = panel.getByRole('button', { name: 'Send' });
+  await panel.getByRole('button', { name: 'Headphones', exact: true }).click();
+  await expect(input).toHaveValue(agentScenarios[1].request);
+  await expect(input).toBeInViewport({ ratio: 1 });
+  expect(sent).toBeUndefined();
+  await send.click();
+  await expect(panel.getByRole('status')).toHaveText('Agent is shopping…');
+  await expect(send).toBeDisabled();
+  expect(sent).toEqual({ agent_id: 'office-agent', request: agentScenarios[1].request });
+  setRun({ run_id: 'test-run', state: 'running', request: sent.request });
+  const order = await submit(request, headphones);
+  setRun({ run_id: 'test-run', state: 'done', order_id: order.order_id, summary: 'Status: WAITING FOR YOUR APPROVAL' });
+  await expect(panel.getByRole('status')).toContainText('WAITING FOR YOUR APPROVAL');
+  await expect(page.getByText('From your request')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve €89.00' })).toBeVisible();
+  await expect(input).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready);
+  await mkdir('.impeccable/review', { recursive: true });
+  await page.screenshot({ path: '.impeccable/review/request-projector.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: '.impeccable/review/request-mobile.png', fullPage: true, animations: 'disabled' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test('agent launch errors preserve the request and a failed run can be retried', async ({ page }) => {
+  let attempts = 0;
+  const setRun = await mockAgentApi(page, (route) => {
+    attempts += 1;
+    return attempts === 1
+      ? route.fulfill({ status: 503, json: { detail: 'Agent API key is missing' } })
+      : route.fulfill({ status: 202, json: { run_id: 'retry-run', state: 'running' } });
+  });
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Ask your agent' });
+  const input = panel.getByRole('textbox');
+  const send = panel.getByRole('button', { name: 'Send' });
+  await input.fill('Buy pens');
+  await send.click();
+  await expect(panel.getByRole('alert')).toHaveText('Agent API key is missing');
+  await expect(input).toHaveValue('Buy pens');
+  await send.click();
+  await expect(send).toBeDisabled();
+  setRun({ run_id: 'retry-run', state: 'failed', request: 'Buy pens', summary: 'Agent timed out' });
+  await expect(panel.getByRole('alert')).toHaveText('Agent timed out');
+  await panel.getByRole('button', { name: 'Refill request' }).click();
+  await expect(input).toHaveValue('Buy pens');
+  await expect(send).toBeEnabled();
+  expect(attempts).toBe(2);
+});
