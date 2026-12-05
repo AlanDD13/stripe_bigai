@@ -140,6 +140,32 @@ def test_execute_runs_agent_without_shell(monkeypatch):
 
     monkeypatch.setattr(agent_runner.subprocess, "run", fake_run)
     assert agent_runner._execute("buy pens; rm -rf /", "run_1", "office-agent") == (0, "Status: PAID.", "")
-    assert seen["cmd"][1:] == [str(agent_runner.AGENT_SCRIPT), "buy pens; rm -rf /"]  # one argv item, no shell
+    assert seen["cmd"][1:] == [str(agent_runner.AGENT_SCRIPT), "--", "buy pens; rm -rf /"]  # one argv item, no shell
     assert "shell" not in seen and seen["timeout"] == agent_runner.TIMEOUT_S
     assert seen["env"]["AGENT_RUN_ID"] == "run_1"
+
+
+@pytest.mark.parametrize("request_text", ["-h", "--dry-run buy pens", "--scenario 2"])
+def test_requests_starting_with_dash_reach_the_agent_as_text(request_text, tmp_path):
+    """Real argparse in agent.py: after "--" the request is a positional, never an option."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("agent_cli", agent_runner.AGENT_SCRIPT)
+    agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(agent)
+    got = {}
+
+    def fake_run(request, dry_run=False):
+        got.update(request=request, dry_run=dry_run)
+        return "ok", "Status: PAID."
+
+    agent.run = fake_run
+    import sys as _sys
+
+    argv = _sys.argv
+    _sys.argv = ["agent.py", "--", request_text]
+    try:
+        assert agent.main() == 0
+    finally:
+        _sys.argv = argv
+    assert got == {"request": request_text, "dry_run": False}
