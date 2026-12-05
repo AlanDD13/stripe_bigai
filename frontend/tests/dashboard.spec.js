@@ -132,21 +132,36 @@ test('failed reset retains orders and reports reservations could not be released
   await expect(page.locator('.order-name strong').filter({ hasText: 'Wireless headphones' })).toBeVisible();
 });
 
-test('desktop and mobile layout retain readable details without horizontal overflow', async ({ page, request }) => {
+test('projector and mobile layouts show payment modes and bank balance before any disclosure', async ({ page, request }) => {
   await submit(request, cart('Pens + coffee', 23.4));
   await submit(request, cart('Eco ballpoint pens, blue, 100 pack', 34));
   await submit(request, headphones);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route('**/api/events?**', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    await route.fulfill({ response, json: { ...snapshot, modes: { stripe: 'test', obp: 'live', judge: 'llm' } } });
+  });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Approve €89.00' })).toBeVisible();
+  const approval = page.getByRole('button', { name: 'Approve €89.00' });
+  const services = page.locator('.services > summary');
+  await expect(approval).toBeInViewport({ ratio: 1 });
+  await expect(services).toContainText('Bank €250.00');
+  await expect(services).toContainText('OBP live');
+  await expect(services).toContainText('Stripe test');
+  await expect(services).toContainText('AI live');
+  await expect(services).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('heading', { name: 'Service modes' })).not.toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await mkdir('.impeccable/review', { recursive: true });
-  await page.screenshot({ path: '.impeccable/review/desktop.png', fullPage: true, animations: 'disabled' });
+  await page.screenshot({ path: '.impeccable/review/projector.png', animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: '.impeccable/review/mobile.png', fullPage: true, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-  await expect(page.getByRole('button', { name: 'Approve €89.00' })).toBeVisible();
-  await page.getByText('Stub services', { exact: true }).click();
+  await expect(approval).toBeVisible();
+  await expect(services).toBeInViewport({ ratio: 1 });
+  await services.click();
   await expect(page.getByRole('heading', { name: 'Service modes' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });

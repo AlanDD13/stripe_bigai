@@ -21,16 +21,31 @@ function Badge({ decision }) {
   return <span className={`badge ${state.tone}`}><Icon name={state.icon} size={14} />{state.label}</span>;
 }
 
-function ServiceModes({ modes }) {
+function ServiceModes({ balance, modes }) {
+  const stripeMode = { test: 'test', stub: 'stub' }[modes?.stripe];
+  const bankMode = { live: 'live', fallback: 'fallback', stub: 'stub' }[modes?.obp];
+  const judgeMode = { llm: 'live', stub: 'stub' }[modes?.judge];
+  let bankAmount = '—';
+  if (balance) {
+    try {
+      bankAmount = new Intl.NumberFormat('en-IE', { style: 'currency', currency: balance.currency }).format(balance.amount);
+    } catch {
+      bankAmount = `${balance.amount} ${balance.currency}`;
+    }
+  }
   const rows = [
     ['Stripe', { test: 'Test payments', stub: 'Simulated payments' }[modes?.stripe]],
     ['Bank', bankModes[modes?.obp]],
     ['AI check', { llm: 'Live model', stub: 'Offline policy check' }[modes?.judge]],
   ];
-  const summary = !modes ? 'Services unknown' : Object.values(modes).every((m) => m === 'stub') ? 'Stub services' : 'Service modes';
   return <details className="services disclosure-popover">
-    <summary>{summary}<Icon name="chevron" size={16} /></summary>
-    <div className="service-menu"><h2>Service modes</h2>{rows.map(([name, value]) => <div className="service-row" key={name}><span>{name}</span><strong>{value || 'Not reported'}</strong></div>)}<p>Bank balances and Stripe reservations are independent in this demo.</p></div>
+    <summary aria-label={`Bank balance ${balance ? bankAmount : 'unavailable'}, OBP ${bankMode || 'unknown'}, Stripe ${stripeMode || 'unknown'}, AI ${judgeMode || 'unknown'}. Service details`}>
+      <span className="header-bank"><Icon name="bank" size={17} />Bank <strong>{bankAmount}</strong><span className="bank-mode">OBP {bankMode || 'unknown'}</span></span>
+      <span className="header-mode">Stripe <strong>{stripeMode || 'unknown'}</strong></span>
+      <span className="header-mode">AI <strong>{judgeMode || 'unknown'}</strong></span>
+      <Icon name="chevron" size={16} />
+    </summary>
+    <div className="service-menu"><h2>Service modes</h2>{rows.map(([name, value]) => <div className="service-row" key={name}><span>{name}</span><strong>{value || 'Not reported'}</strong></div>)}{!balance && <p>Bank balance is unavailable.</p>}<p>Bank balances and Stripe reservations are independent in this demo.</p></div>
   </details>;
 }
 
@@ -42,8 +57,12 @@ function Budget({ data, orders }) {
   return <section className="budget-panel" aria-label="Spending budget">
     <details className="budget-disclosure">
       <summary>
-        <div className="budget-amount"><span>Available to your agent</span><strong data-testid="remaining">{data ? money(Math.max(0, cap - used)) : '—'}</strong></div>
-        <div className="budget-usage"><div><span>{money(used)} used</span><span>of {money(cap)}</span></div><div className="budget-track" role="img" aria-label={`${money(paid)} paid and ${money(reserved)} reserved of ${money(cap)} budget`}><span className="paid-fill" style={{ width: `${cap ? Math.min(100, paid / cap * 100) : 0}%` }} /><span className="held-fill" style={{ width: `${cap ? Math.min(Math.max(0, 100 - paid / cap * 100), reserved / cap * 100) : 0}%` }} /></div></div>
+        <div className="budget-amount"><span>Budget remaining</span><strong data-testid="remaining">{data?.mandate ? money(Math.max(0, cap - used)) : '—'}</strong></div>
+        <div className="budget-usage">
+          <div className="budget-caption"><span>{data ? `${money(used)} used` : '— used'}</span><span>{data?.mandate ? `of ${money(cap)}` : 'Budget unavailable'}</span></div>
+          <div className="budget-track" aria-hidden="true"><span className="paid-fill" style={{ width: `${cap ? Math.min(100, paid / cap * 100) : 0}%` }} /><span className="held-fill" style={{ width: `${cap ? Math.min(Math.max(0, 100 - paid / cap * 100), reserved / cap * 100) : 0}%` }} /></div>
+          {data && <div className="budget-legend"><span><i className="paid-fill" />{money(paid)} paid</span><span><i className="held-fill" />{money(reserved)} reserved</span></div>}
+        </div>
         <span className="budget-toggle">Budget details<Icon name="chevron" size={18} /></span>
       </summary>
       <div className="budget-breakdown"><div><span>Paid</span><strong>{money(paid)}</strong></div><div><span>Reserved</span><strong>{money(reserved)}</strong></div><div><span>Used (paid + reserved)</span><strong>{money(used)}</strong></div><div><span>Total budget</span><strong>{money(cap)}</strong></div></div>
@@ -138,16 +157,7 @@ function Activity({ log, data }) {
   const latest = (useful.length ? useful : log).slice(-3).reverse();
   return <section className="panel activity" aria-labelledby="activity-title"><div className="section-heading"><div><Icon name="activity" size={22} /><h2 id="activity-title">Agent activity</h2></div><span className="small-label">{agentId}</span></div>
     {!data ? <p className="activity-empty">Connecting to your workspace…</p> : !log.length ? <p className="activity-empty">Your agent’s shopping steps and payment decisions will appear here.</p> : <><ol className="recent-log">{latest.map((line, i) => <LogLine key={`${line.ts}-${i}`} line={line} compact />)}</ol><details className="full-log"><summary>Full activity <span>{log.length}</span><Icon name="chevron" size={16} /></summary><ol className="log-history" aria-label="Full activity history">{log.map((line, i) => <LogLine key={`${line.ts}-${i}`} line={line} />)}</ol></details></>}
-    <div className="activity-footer">Updates every second<span className="tiny-dot" />Only actual agent and backend events</div>
   </section>;
-}
-
-function Bank({ data }) {
-  let amount = '—';
-  if (data?.balance) {
-    try { amount = new Intl.NumberFormat('en-IE', { style: 'currency', currency: data.balance.currency }).format(data.balance.amount); } catch { amount = `${data.balance.amount} ${data.balance.currency}`; }
-  }
-  return <details className="panel bank"><summary><span className="module-icon"><Icon name="bank" /></span><span className="summary-copy"><strong>Bank balance</strong><span>{data?.balance ? bankModes[data?.modes?.obp] || 'Source not reported' : data ? 'Balance unavailable' : 'Waiting for the backend'}</span></span><strong className="bank-amount">{amount}</strong><Icon name="chevron" size={18} /></summary><p className="bank-explanation">This balance comes from the bank service. Stripe test payments and reservations are tracked separately and do not change this sandbox balance.</p></details>;
 }
 
 function DemoControls({ mutate, disabled, pending }) {
@@ -160,13 +170,12 @@ export default function App() {
   const { data, connected, lastSync, connectionError, actionError, notice, pending, mutate, refresh } = state;
   const orders = (data?.orders || []).filter((order) => order.agent_id === agentId);
   const disabled = !connected || !!pending;
-  return <><a className="skip-link" href="#main">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><Icon name="lock" size={29} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Live updates' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes modes={data?.modes} /></div></div></header>
+  return <><a className="skip-link" href="#purchases-title">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><Icon name="lock" size={29} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Connected' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes balance={data?.balance} modes={data?.modes} /></div></div></header>
     <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag"><Icon name="lock" size={14} />Test workspace</span></div>
       {connectionError && <div className="message connection-message" role="alert"><Icon name="alert" /><div><strong>{data ? 'Updates paused. Showing the last confirmed state.' : 'Waiting for the backend.'}</strong><p>{connectionError}{lastSync ? ` Last updated ${lastSync.toLocaleTimeString('en-GB')}.` : ''} Retrying automatically.</p></div><button className="button secondary" onClick={() => refresh()}>Retry now</button></div>}
       {actionError && <div className="message error-message" role="alert"><Icon name="alert" /><div><strong>Action could not be confirmed</strong><p>{actionError}</p><p>Review the latest order status before trying again.</p></div></div>}
       {notice && <div className="message success-message" role="status"><Icon name="check" /><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={state.dismissNotice}><Icon name="close" size={17} /></button></div>}
       <Budget data={data} orders={orders} />
-      <div className="main-grid"><div className="control-column"><Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} /><Purchases orders={orders} data={data} mutate={mutate} disabled={disabled} pending={pending} /></div><aside className="activity-column" aria-label="Agent and bank"><Activity log={data?.log || []} data={data} /><Bank data={data} /><DemoControls mutate={mutate} disabled={disabled} pending={pending} /></aside></div>
-      <footer className="workspace-footer"><span>SpendLock AI<span className="footer-separator">/</span>A spending firewall for your agent.</span><span>Rules first. Human control, always.</span></footer>
+      <div className="main-grid"><div className="control-column"><Purchases orders={orders} data={data} mutate={mutate} disabled={disabled} pending={pending} /></div><aside className="activity-column" aria-label="Activity and controls"><Activity log={data?.log || []} data={data} /><Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} /><DemoControls mutate={mutate} disabled={disabled} pending={pending} /></aside></div>
     </main></>;
 }

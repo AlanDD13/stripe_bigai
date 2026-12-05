@@ -38,13 +38,8 @@ npm run build
 npm test
 ```
 
-Browser tests launch an isolated stub backend on `8011` and Vite on `4174`, and use installed Google Chrome. Install backend requirements into `frontend/.venv` for the test runner:
+Browser tests launch an isolated stub backend on `8011` and Vite on `4174`, and use installed Google Chrome. The runner uses the repository root `.venv` from the backend setup. If that environment doesn't exist, it looks for `frontend/.venv`. `TEST_PYTHON` can point at a different Python interpreter with the backend dependencies.
 
-```sh
-python -m venv .venv
-.venv/Scripts/python -m pip install -r ../backend/requirements.txt
-```
-
-On macOS/Linux use `.venv/bin/python`. Tests seed synthetic carts only into that isolated backend, not your demo on port 8000. `TEST_PYTHON` can point at an existing Python interpreter with the backend dependencies.
+Tests seed synthetic carts into the isolated backend on `8011`.
 
 Reference mockups and research are in `.impeccable/mocks/`. The implemented composition follows the user's revision: C's header and ledger, B's modularity, less visible detail. The generated images are design explorations rather than pixel-level specifications.

@@ -32,7 +32,7 @@ typography:
     letterSpacing: "-0.8px"
   title:
     fontFamily: "'Manrope Variable', 'Segoe UI', sans-serif"
-    fontSize: "18px"
+    fontSize: "20px"
     fontWeight: 750
     letterSpacing: "-0.4px"
   body:
@@ -142,7 +142,7 @@ The page headline becomes 24px and the budget amount 28px on mobile. Buttons use
 
 Centered header and workspace containers stop at 1504px. Desktop uses 48px horizontal padding and a 1.85:1 main grid with a 24px gap. Within each column, modules are separated by 20px. Panel headings usually use 24px padding; purchase rows use a tighter grid with aligned amounts, status and chevrons.
 
-At 1180px, outer padding becomes 28px, the grid becomes 1.65:1 and its gap 18px. At 900px, the main grid stacks and supporting modules share two columns. At 620px, the header wraps, workspace padding becomes 16px, supporting modules stack, and purchase badges move below names. At 1600px and wider the workspace top padding increases to 42px. Long backend content wraps; supporting history scrolls inside its bounded region.
+At 1180px, outer padding becomes 28px, the grid becomes 1.65:1 and its gap 18px. At 900px, the main grid stacks and supporting modules share two columns. At 740px, the service summary moves to its own header row. At 620px, workspace padding becomes 16px, supporting modules stack, and purchase badges move below names. Long backend content wraps, and supporting history scrolls inside its bounded region.
 
 ## Elevation & Depth
 
@@ -174,11 +174,11 @@ Fields use a pale fill, a fine field-border stroke, 8px corners and 12px by 13px
 
 ### Navigation
 
-The yellow header carries the lock wordmark, workspace name, connection state and service disclosure. It has an 82px minimum desktop height, becoming a wrapping 105px mobile header. There is no tab bar or sidebar navigation to extrapolate.
+The yellow header carries the lock wordmark, workspace name and connection state. The service summary shows the bank amount and provider modes at a glance. Opening it reveals the data source for each service. The minimum desktop height is 74px.
 
 ### Disclosures
 
-Native details/summary controls reveal policy, budget breakdown, service modes, bank explanation, item descriptions and full activity. A compact summary combines an icon, descriptive label and chevron; chevrons rotate when opened with a 180ms transition. Purchase rows use a button with aria-expanded and the same visual grammar. Preserve the underlying disclosure semantics. Reduced-motion preferences disable animations and transitions.
+Native details/summary controls reveal policy, budget breakdown, service details, item descriptions and full activity. Compact summaries use descriptive labels and a chevron that rotates when opened with a 180ms transition. Purchase rows use buttons with aria-expanded. Reduced-motion preferences disable animations and transitions.
 
 ## Do's and Don'ts
 

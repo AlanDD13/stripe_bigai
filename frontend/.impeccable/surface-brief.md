@@ -10,7 +10,7 @@ OWN-WORLD: Original SpendLock sunflower yellow header, charcoal budget module, l
 
 STORY: Maria sees budget availability and held purchases, expands the evidence, and approves or rejects. Actual agent messages explain the wait. Modes identify stub, test and fallback services.
 
-FIRST VIEWPORT: Yellow compact header, modest title and a single charcoal available-budget strip, then a 65/35 modular workspace. Purchases and a collapsed policy editor are left. Three recent log lines, collapsed bank explanation and demo controls are right. One held row opens by default; cart descriptions and full log remain collapsed. Mobile stacks the columns.
+FIRST VIEWPORT: The compact yellow header shows the bank balance, OBP source and current Stripe and AI modes. A charcoal budget strip labels the paid and reserved funds. Purchases follow immediately beside three recent activity lines and a collapsed policy editor. One held row opens by default. Cart descriptions, the full log and demo controls remain collapsed. Mobile stacks the columns.
 
 FORM: User-directed combination of mockups C and B, revised to reduce density. Original exploration seed f6767bb5. User explicitly superseded the image layout: "I like Purchases screen and header from C, but modularity of B is better" and "If we can hide more info with pull down menus it would be great." The generated comps are references, not a measured pixel contract; direct code iteration is now authorized.
 
