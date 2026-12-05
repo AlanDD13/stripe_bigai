@@ -7,11 +7,13 @@ export default function useEvents() {
   const [lastSync, setLastSync] = useState(null);
   const [connectionError, setConnectionError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(null);
   const [pending, setPending] = useState('');
   const epoch = useRef(0);
   const busy = useRef(false);
   const mounted = useRef(true);
+  const announce = useCallback((message, tone = 'success') => setNotice({ message, tone }), []);
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   const accept = useCallback((snapshot) => {
     if (!snapshot || !Array.isArray(snapshot.orders) || !Array.isArray(snapshot.log)) {
@@ -59,7 +61,7 @@ export default function useEvents() {
     epoch.current += 1;
     setPending(key);
     setActionError('');
-    setNotice('');
+    setNotice(null);
     let succeeded = false;
     try {
       const result = await request(path, { method: 'POST', body });
@@ -83,7 +85,7 @@ export default function useEvents() {
       } else if (key === 'reset') {
         setData((current) => current ? { ...current, orders: [], log: [], spent_eur: 0 } : current);
       }
-      setNotice(successMessage);
+      announce(successMessage);
     } catch (error) {
       setActionError(errorMessage(error));
     }
@@ -98,7 +100,7 @@ export default function useEvents() {
       if (mounted.current) setPending('');
     }
     return succeeded;
-  }, [accept]);
+  }, [accept, announce]);
 
-  return { data, connected, lastSync, connectionError, actionError, notice, pending, refresh, mutate, dismissNotice: () => setNotice('') };
+  return { data, connected, lastSync, connectionError, actionError, notice, pending, refresh, mutate, announce, dismissNotice };
 }

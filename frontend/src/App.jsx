@@ -3,6 +3,7 @@ import Icon from './Icon.jsx';
 import useEvents from './useEvents.js';
 import AgentRequest from './AgentRequest.jsx';
 import Shops, { ShopActions, ShopBadge } from './Shop.jsx';
+import { formatAgentStatus } from './agentDisplay.js';
 import { agentId } from './api.js';
 
 const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -13,9 +14,55 @@ const states = {
   held: { label: 'Needs approval', tone: 'warning', icon: 'clock' },
   approved: { label: 'Approved & paid', tone: 'success', icon: 'check' },
   rejected: { label: 'Rejected', tone: 'neutral', icon: 'close' },
-  refused: { label: 'Blocked', tone: 'danger', icon: 'lock' },
+  refused: { label: 'Declined', tone: 'danger', icon: 'lock' },
 };
-const sourceNames = { agent: 'Agent', rules: 'Rules', judge: 'AI check', stripe: 'Stripe', obp: 'Bank', human: 'You', system: 'SpendLock' };
+const sourceNames = { agent: 'Shopping agent', rules: 'Rules', judge: 'AI check', stripe: 'Stripe', obp: 'Bank', human: 'You', system: 'SpendLock' };
+const NOTICE_DURATION_MS = 5000;
+
+function useNewOrderFeedback(snapshotOrders, announce) {
+  const seen = useRef(null);
+  const [highlighted, setHighlighted] = useState(new Set());
+
+  useEffect(() => {
+    if (!snapshotOrders) return;
+    const orders = snapshotOrders.filter((order) => order.agent_id === agentId);
+    const added = seen.current ? orders.filter((order) => !seen.current.has(order.order_id)) : [];
+    seen.current = new Set(orders.map((order) => order.order_id));
+    if (!added.length) return;
+
+    setHighlighted(new Set(added.map((order) => order.order_id)));
+    const order = added.find((entry) => entry.decision === 'refused')
+      || added.find((entry) => entry.decision === 'held') || added[0];
+    const title = order.items.map((item) => item.name).join(' + ') || 'Order';
+    const outcome = states[order.decision];
+    if (!outcome) return;
+    const reason = order.decision === 'refused' ? order.reasons?.find((entry) => entry.trim()) : '';
+    announce(`${outcome.label} · ${title} · ${money(order.total_eur)}${reason ? ` — ${reason}` : ''}`, outcome.tone);
+  }, [snapshotOrders, announce]);
+
+  useEffect(() => {
+    if (!highlighted.size) return;
+    const timeout = setTimeout(() => setHighlighted(new Set()), NOTICE_DURATION_MS);
+    return () => clearTimeout(timeout);
+  }, [highlighted]);
+
+  return highlighted;
+}
+
+function Toast({ notice, dismiss }) {
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(dismiss, NOTICE_DURATION_MS);
+    return () => clearTimeout(timeout);
+  }, [notice, dismiss]);
+
+  if (!notice) return null;
+  const icon = notice.tone === 'danger' ? 'alert' : notice.tone === 'warning' ? 'clock' : 'check';
+  return <div className={`feedback-toast ${notice.tone}`} data-testid="dashboard-notice">
+    <div role="status"><Icon name={icon} size={19} /><span>{notice.message}</span></div>
+    <button className="icon-button" aria-label="Dismiss notification" onClick={dismiss}><Icon name="close" size={17} /></button>
+  </div>;
+}
 const bankModes = { live: 'Live sandbox balance', fallback: 'Recorded sandbox response', stub: 'Simulated bank balance' };
 
 function Badge({ decision }) {
@@ -163,13 +210,13 @@ function CheckoutComparison({ quoted, checkout }) {
   );
 }
 
-function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, shopStatus }) {
+function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, shopStatus, highlighted }) {
   const title = order.items.map((item) => item.name).join(' + ') || 'Purchase';
   const state = states[order.decision];
   const detailId = `details-${order.order_id}`;
   const riskSignals = order.risk_signals || [];
   const reasons = order.reasons.filter((reason) => !riskSignals.includes(reason));
-  return <article className={`order ${open ? 'expanded' : ''} ${order.decision === 'held' ? 'order-held' : ''} ${fromRequest ? 'order-from-request' : ''}`}>
+  return <article className={`order ${open ? 'expanded' : ''} ${order.decision === 'held' ? 'order-held' : ''} ${fromRequest ? 'order-from-request' : ''} ${highlighted ? `order-highlight ${state?.tone || ''}` : ''}`}>
     <button className="order-summary" aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
       <span className="product-icon"><Icon name={productIcon(order)} size={24} /></span>
       <span className="order-name"><strong>{title}</strong><span>{time(order.created_at)} <span className="merchant-separator">·</span> {order.merchant}{fromRequest && <span className="request-order-label"> · From your request</span>}</span><ShopBadge status={shopStatus} /></span>
@@ -199,7 +246,7 @@ function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, 
   </article>;
 }
 
-function Purchases({ orders, data, mutate, disabled, pending }) {
+function Purchases({ orders, data, mutate, disabled, pending, highlighted }) {
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState(null);
   const seen = useRef(new Set());
@@ -216,12 +263,12 @@ function Purchases({ orders, data, mutate, disabled, pending }) {
   const visible = orders.filter((o) => filter === 'all' || (filter === 'paid' ? ['captured', 'approved'].includes(o.decision) : filter === 'closed' ? ['refused', 'rejected'].includes(o.decision) : o.decision === 'held'))
     .sort((a, b) => Number(b.decision === 'held') - Number(a.decision === 'held') || b.created_at - a.created_at);
   return <section className="panel purchases" aria-labelledby="purchases-title">
-    <div className="section-heading"><div><h2 id="purchases-title">Purchases</h2>{heldCount > 0 && <span className="review-count">{heldCount} need{heldCount === 1 ? 's' : ''} approval</span>}</div><label className="filter-label"><span className="sr-only">Filter purchases</span><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All purchases</option><option value="held">Needs approval</option><option value="paid">Paid</option><option value="closed">Blocked & rejected</option></select></label></div>
+    <div className="section-heading"><div><h2 id="purchases-title">Purchases</h2>{heldCount > 0 && <span className="review-count">{heldCount} need{heldCount === 1 ? 's' : ''} approval</span>}</div><label className="filter-label"><span className="sr-only">Filter purchases</span><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All purchases</option><option value="held">Needs approval</option><option value="paid">Paid</option><option value="closed">Declined & rejected</option></select></label></div>
     {!data ? <div className="loading-orders" aria-label="Loading purchases"><div /><div /><div /></div> : !orders.length ? <div className="empty-state"><span className="empty-icon"><Icon name="bag" size={30} /></span><h3>Ready when your agent is.</h3><p>Purchases will appear here as your agent shops.<br />You’ll see what was paid and what needs your say.</p><span className="empty-note"><Icon name="lock" size={14} />Your spending policy sets the limits.</span></div> : !visible.length ? <div className="empty-filter"><h3>No purchases in this view.</h3><button className="text-button" onClick={() => setFilter('all')}>Show all purchases</button></div> : <div className="order-list">{visible.map((order) => (
       <Order key={order.order_id} order={order} open={openId === order.order_id}
         onToggle={() => setOpenId(openId === order.order_id ? null : order.order_id)}
         mutate={mutate} disabled={disabled} pending={pending}
-        fromRequest={data.agent_run?.order_id === order.order_id}
+        fromRequest={data.agent_run?.order_id === order.order_id} highlighted={highlighted.has(order.order_id)}
         shopStatus={shops.get(order.merchant_domain) || order.merchant_status} />
     ))}</div>}
     <div className="purchases-footer"><Icon name="lock" size={14} /><span>Hard rules set the limits. AI can only make them stricter.</span></div>
@@ -229,17 +276,24 @@ function Purchases({ orders, data, mutate, disabled, pending }) {
 }
 
 function LogLine({ line, compact = false }) {
-  const message = compact && line.source === 'stripe'
-    ? line.message.replace(/\s*\(pi_[^)]+\)/g, '').replace(/\bpi_[A-Za-z0-9_]+\b/g, 'payment')
-    : line.message;
+  let message = line.message;
+  if (compact && line.source === 'stripe') {
+    message = message.replace(/\s*\(pi_[^)]+\)/g, '').replace(/\bpi_[A-Za-z0-9_]+\b/g, 'payment');
+  }
+  if (compact && line.source === 'agent') {
+    const prefix = `${agentId}: `;
+    if (message.startsWith(prefix)) message = message.slice(prefix.length);
+    message = message.replace(/^\[run_[a-z0-9_-]+\]\s*/i, '').replace(/\*\*([^*]+)\*\*/g, '$1');
+  }
+  message = formatAgentStatus(message);
   return <li className="log-line"><span className={`log-marker source-${line.source}`} /><div><div className="log-meta"><strong>{sourceNames[line.source] || line.source}</strong><time>{time(line.ts)}</time></div><p>{message}</p></div></li>;
 }
 
 function Activity({ log, data }) {
-  const useful = log.filter((line) => line.source !== 'system');
-  const latest = (useful.length ? useful : log).slice(-3).reverse();
-  return <section className="panel activity" aria-labelledby="activity-title"><div className="section-heading"><div><Icon name="activity" size={22} /><h2 id="activity-title">Agent activity</h2></div><span className="small-label">{agentId}</span></div>
-    {!data ? <p className="activity-empty">Connecting to your workspace…</p> : !log.length ? <p className="activity-empty">Your agent’s shopping steps and payment decisions will appear here.</p> : <><ol className="recent-log">{latest.map((line, i) => <LogLine key={`${line.ts}-${i}`} line={line} compact />)}</ol><details className="full-log"><summary>Full activity <span>{log.length}</span><Icon name="chevron" size={16} /></summary><ol className="log-history" aria-label="Full activity history">{log.map((line, i) => <LogLine key={`${line.ts}-${i}`} line={line} />)}</ol></details></>}
+  const useful = log.filter((line) => line.source !== 'system' && !(line.source === 'judge' && /^allow:/i.test(line.message)));
+  const latest = (useful.length ? useful : log.filter((line) => line.source === 'system')).slice(-3).reverse();
+  return <section className="panel activity" aria-labelledby="activity-title"><div className="section-heading"><div><Icon name="activity" size={22} /><h2 id="activity-title">Agent activity</h2></div></div>
+    {!data ? <p className="activity-empty">Connecting to your workspace…</p> : !log.length ? <p className="activity-empty">Your agent’s shopping steps and payment decisions will appear here.</p> : <><ol className="recent-log" aria-label="Recent activity">{latest.map((line, i) => <LogLine key={`${line.ts}-${i}`} line={line} compact />)}</ol><details className="full-log"><summary>Full activity <span>{log.length}</span><Icon name="chevron" size={16} /></summary><ol className="log-history" aria-label="Full activity history">{log.map((line, i) => <LogLine key={`${line.ts}-${i}`} line={line} />)}</ol></details></>}
   </section>;
 }
 
@@ -252,7 +306,8 @@ export default function App() {
   const state = useEvents();
   const [policyOpen, setPolicyOpen] = useState(false);
   const policyButton = useRef(null);
-  const { data, connected, lastSync, connectionError, actionError, notice, pending, mutate, refresh } = state;
+  const { data, connected, lastSync, connectionError, actionError, notice, pending, mutate, refresh, announce, dismissNotice } = state;
+  const highlighted = useNewOrderFeedback(data?.orders, announce);
   const orders = (data?.orders || []).filter((order) => order.agent_id === agentId);
   const requestOrder = orders.find((order) => order.order_id === data?.agent_run?.order_id);
   const disabled = !connected || !!pending;
@@ -264,17 +319,17 @@ export default function App() {
     <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag"><Icon name="lock" size={14} />Test workspace</span></div>
       {connectionError && <div className="message connection-message" role="alert"><Icon name="alert" /><div><strong>{data ? 'Updates paused. Showing the last confirmed state.' : 'Waiting for the backend.'}</strong><p>{connectionError}{lastSync ? ` Last updated ${lastSync.toLocaleTimeString('en-GB')}.` : ''} Retrying automatically.</p></div><button className="button secondary" onClick={() => refresh()}>Retry now</button></div>}
       {actionError && <div className="message error-message" role="alert"><Icon name="alert" /><div><strong>Action could not be confirmed</strong><p>{actionError}</p><p>Review the latest order status before trying again.</p></div></div>}
-      {notice && <div className="message success-message" role="status"><Icon name="check" /><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={state.dismissNotice}><Icon name="close" size={17} /></button></div>}
+      <Toast notice={notice} dismiss={dismissNotice} />
       <Budget data={data} orders={orders} />
       <div className="main-grid request-layout">
         <AgentRequest run={data?.agent_run} order={requestOrder} log={data?.log} connected={connected} disabled={disabled || !data?.mandate}
           policyOpen={policyOpen} policyButton={policyButton} onTogglePolicy={() => setPolicyOpen((open) => !open)}>
           <Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} open={policyOpen} onClose={closePolicy} />
         </AgentRequest>
-        <div className="control-column"><Purchases orders={orders} data={data} mutate={mutate} disabled={disabled} pending={pending} /></div>
+        <div className="control-column"><Purchases orders={orders} data={data} mutate={mutate} disabled={disabled} pending={pending} highlighted={highlighted} /></div>
         <aside className="activity-column" aria-label="Activity and controls">
           <Activity log={data?.log || []} data={data} />
-          <Shops merchants={data?.merchants} />
+          <Shops merchants={data?.merchants} mutate={mutate} disabled={disabled} pending={pending} />
           <DemoControls mutate={mutate} disabled={disabled || data?.agent_run?.state === 'running'} pending={pending} />
         </aside>
       </div>

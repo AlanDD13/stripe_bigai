@@ -56,12 +56,18 @@ test('real stub API supports all five statuses, filtering, and confirmed approva
   await page.getByRole('button', { name: 'Reject purchase' }).click();
   await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
   await submit(request, cart('Over-budget supplies', 500));
-  await expect(page.getByText('Blocked', { exact: true })).toBeVisible();
+  await expect(page.getByText('Declined', { exact: true })).toBeVisible();
+  const notice = page.getByTestId('dashboard-notice');
+  await expect(notice).toContainText('Declined · Over-budget supplies · €500.00');
+  await expect(page.locator('.order-highlight').filter({ hasText: 'Over-budget supplies' })).toBeVisible();
+  await mkdir('.impeccable/review', { recursive: true });
+  await page.screenshot({ path: '.impeccable/review/purchase-feedback.png', animations: 'disabled' });
   await page.getByLabel('Filter purchases').selectOption('closed');
   await expect(page.getByText('Paid automatically', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
   await page.getByLabel('Filter purchases').selectOption('held');
   await expect(page.getByText('No purchases in this view.')).toBeVisible();
+  await expect(notice).not.toBeVisible({ timeout: 7000 });
 });
 
 test('failed capture preserves held state and offers a readable error', async ({ page, request }) => {
@@ -244,7 +250,7 @@ test('no-order result shows only the explanation from the current run', async ({
   const setRun = await mockAgentApi(page, (route) => route.fulfill({ json: {} }));
   const summary = 'Status: NO ORDER (the agent did not check out).';
   const explanation = 'The shop does not sell gaming mice.';
-  for (const message of [`[active-run] ${explanation}`, `[active-run] ${summary}`, '[other-run] No delivery available.']) {
+  for (const message of [`[active-run] ${explanation}`, `[active-run] ${summary}`, '[run_other] **No delivery available.**']) {
     expect((await request.post(`${api}/agent-log`, { data: { message } })).ok()).toBeTruthy();
   }
   setRun({ run_id: 'active-run', state: 'done', summary });
@@ -253,6 +259,10 @@ test('no-order result shows only the explanation from the current run', async ({
   await expect(panel.getByRole('status')).toContainText(summary);
   await expect(panel.getByRole('status')).toContainText(explanation);
   await expect(panel.getByRole('status')).not.toContainText('No delivery available.');
+  const recent = page.getByRole('list', { name: 'Recent activity' });
+  await expect(recent.getByText('No delivery available.', { exact: true })).toBeVisible();
+  await page.locator('.full-log > summary').click();
+  await expect(page.getByRole('list', { name: 'Full activity history' })).toContainText('[run_other] **No delivery available.**');
 });
 
 test('example prompts recover after the first request fails', async ({ page }) => {
