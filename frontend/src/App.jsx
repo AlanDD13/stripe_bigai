@@ -120,7 +120,12 @@ function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, 
     </button>
     {open && <div className="order-detail" id={detailId}>
       <div className="decision-reasons">
-        <h3>{order.decision === 'held' ? 'Why it needs you' : 'Decision details'}</h3>
+        {order.decision === 'refused' && order.merchant_domain ? (
+          <div className="shop-review-heading">
+            <h3>Decision details</h3>
+            <ShopActions domain={order.merchant_domain} status={shopStatus} decision={order.decision} mutate={mutate} disabled={disabled} pending={pending} />
+          </div>
+        ) : <h3>{order.decision === 'held' ? 'Why it needs you' : 'Decision details'}</h3>}
         {reasons.length ? <ul>{reasons.map((reason, i) => <li key={`${i}-${reason}`}>{reason}</li>)}</ul> : <p>{state?.label || order.decision}</p>}
         {order.merchant_domain && <p className="shop-domain">Shop domain <strong>{order.merchant_domain}</strong></p>}
         {riskSignals.length > 0 && <div className="shop-risk"><h4><Icon name="alert" size={16} />Shop warning signs</h4><ul>{riskSignals.map((signal, i) => <li key={`${i}-${signal}`}>{signal}</li>)}</ul></div>}
@@ -128,8 +133,7 @@ function Order({ order, open, onToggle, mutate, disabled, pending, fromRequest, 
       {order.decision === 'held' && <><p className="reservation-note"><Icon name="lock" size={15} />{money(order.total_eur)} reserved. Approve to complete payment, or reject to release it.</p><div className="decision-actions"><button className="button primary" disabled={disabled} onClick={() => mutate(`approve-${order.order_id}`, `/orders/${encodeURIComponent(order.order_id)}/approve`, undefined, `Approved: ${money(order.total_eur)} payment completed.`)}>{pending === `approve-${order.order_id}` ? 'Approving…' : `Approve ${money(order.total_eur)}`}<Icon name="arrow" size={17} /></button><button className="button secondary" disabled={disabled} onClick={() => mutate(`reject-${order.order_id}`, `/orders/${encodeURIComponent(order.order_id)}/reject`, undefined, 'Purchase rejected. Reservation released.')}>{pending === `reject-${order.order_id}` ? 'Rejecting…' : 'Reject purchase'}</button></div></>}
       {order.decision === 'approved' && <p className="outcome-note"><Icon name="check" size={16} />You approved this purchase. Payment completed.</p>}
       {order.decision === 'rejected' && <p className="outcome-note">You rejected this purchase. Reservation released.</p>}
-      {order.decision === 'refused' && <p className="outcome-note">The backend refused this purchase. See its reasons above.</p>}
-      <ShopActions domain={order.merchant_domain} status={shopStatus} decision={order.decision} mutate={mutate} disabled={disabled} pending={pending} />
+      {order.decision === 'held' && <ShopActions domain={order.merchant_domain} status={shopStatus} decision={order.decision} mutate={mutate} disabled={disabled} pending={pending} />}
       <details className="items-disclosure"><summary>Items & product descriptions <span>{order.items.length}</span><Icon name="chevron" size={16} /></summary><div className="item-list">{order.items.map((item, index) => <div className="cart-item" key={`${item.name}-${index}`}><div><strong>{item.name}</strong><span>{item.qty} × {money(item.price_eur)}</span></div><strong>{money(item.qty * item.price_eur)}</strong>{item.description && <p>{item.description}</p>}</div>)}</div><div className="order-reference">Order {order.order_id}{order.payment_intent_id && <span>Payment {order.payment_intent_id}</span>}</div></details>
     </div>}
   </article>;

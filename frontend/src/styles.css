@@ -148,6 +148,8 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
 .shop-risk li:last-child { margin-bottom: 0; }
 .shop-actions { display: flex; align-items: start; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .shop-actions p { width: 100%; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.shop-review-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.shop-review-heading .shop-actions, .shop-review-heading h3 { margin: 0; }
 .shop-list { list-style: none; margin: 0; padding: 0 21px 8px; }
 .shop-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
 .shop-list li div { min-width: 0; }
