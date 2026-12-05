@@ -73,30 +73,72 @@ function Budget({ data, orders }) {
   </section>;
 }
 
-function Policy({ mandate, mutate, disabled, pending }) {
+function Policy({ mandate, mutate, disabled, pending, open, onClose }) {
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState('');
-  const details = useRef(null);
   useEffect(() => { if (!dirty) setDraft(mandate ? { ...mandate } : null); }, [mandate, dirty]);
-  const change = (field, value) => { setDirty(true); setDraft((current) => ({ ...current, [field]: value })); setValidation(''); };
+
+  const change = (field, value) => {
+    setDirty(true);
+    setDraft((current) => ({ ...current, [field]: value }));
+    setValidation('');
+  };
+
   const save = async (event) => {
     event.preventDefault();
     const cap = Number(draft.cap_eur);
     const threshold = Number(draft.auto_approve_under_eur);
-    if (!Number.isFinite(cap) || cap <= 0 || !Number.isFinite(threshold) || threshold < 0 || !draft.rules_text.trim()) {
-      setValidation('Enter a positive budget, a non-negative auto-pay limit, and your spending rules.');
+    const safetyBuffer = Number(draft.min_balance_eur ?? 0);
+    if (![cap, threshold, safetyBuffer].every(Number.isFinite) || cap <= 0 || threshold < 0 || safetyBuffer < 0 || !draft.rules_text.trim()) {
+      setValidation('Enter a positive budget, an auto-pay limit and safety buffer of €0 or more, and your spending rules.');
       return;
     }
-    const saved = await mutate('policy', '/mandate', { ...draft, cap_eur: cap, auto_approve_under_eur: threshold }, 'Spending policy saved.');
-    if (saved) { setDirty(false); details.current.open = false; }
+    const saved = await mutate('policy', '/mandate', {
+      ...draft, cap_eur: cap, auto_approve_under_eur: threshold, min_balance_eur: safetyBuffer,
+    }, 'Spending policy saved.');
+    if (saved) {
+      setDirty(false);
+      onClose();
+    }
   };
-  return <details className="panel policy" ref={details}>
-    <summary><span className="module-icon"><Icon name="settings" /></span><span className="summary-copy"><strong>Spending policy</strong><span>{mandate ? `Auto-pay under ${money(mandate.auto_approve_under_eur)}` : 'Waiting for your policy'}</span></span><span className="summary-hint">{dirty ? 'Unsaved changes' : 'View & edit'}</span><Icon name="chevron" size={18} /></summary>
-    <form className="policy-form" onSubmit={save}>
-      {draft ? <><div className="form-columns"><label>Total budget (€)<input type="number" min="0.01" step="0.01" required value={draft.cap_eur} disabled={disabled} onChange={(e) => change('cap_eur', e.target.value)} /></label><label>Auto-pay below (€)<input type="number" min="0" step="0.01" required value={draft.auto_approve_under_eur} disabled={disabled} onChange={(e) => change('auto_approve_under_eur', e.target.value)} /></label></div><label>What can your agent buy?<textarea rows="3" required value={draft.rules_text} disabled={disabled} onChange={(e) => change('rules_text', e.target.value)} /></label><p className="field-note">At or above the auto-pay limit, a purchase needs your approval. Hard budget rules still apply.</p>{validation && <p role="alert" className="inline-error">{validation}</p>}<div className="form-actions"><button className="button primary" disabled={disabled || !dirty} type="submit">{pending === 'policy' ? 'Saving…' : 'Save policy'}</button><button className="button quiet" type="button" disabled={!!pending} onClick={() => { setDirty(false); setValidation(''); details.current.open = false; }}>Cancel</button></div></> : <p className="muted">The backend has not returned a mandate for this agent yet.</p>}
+
+  const cancel = () => {
+    setDirty(false);
+    setValidation('');
+    onClose();
+  };
+
+  return (
+    <form id="agent-policy-editor" className="policy-form" aria-label="Spending policy" hidden={!open} onSubmit={save}>
+      {draft ? <>
+        <div className="form-columns">
+          <label>Total budget (€)
+            <input type="number" min="0.01" step="0.01" required value={draft.cap_eur} disabled={disabled}
+              onChange={(event) => change('cap_eur', event.target.value)} />
+          </label>
+          <label>Auto-pay below (€)
+            <input type="number" min="0" step="0.01" required value={draft.auto_approve_under_eur} disabled={disabled}
+              onChange={(event) => change('auto_approve_under_eur', event.target.value)} />
+          </label>
+        </div>
+        <label>Safety buffer (€)
+          <input type="number" min="0" step="0.01" required value={draft.min_balance_eur ?? 0} disabled={disabled}
+            aria-describedby="safety-buffer-note" onChange={(event) => change('min_balance_eur', event.target.value)} />
+        </label>
+        <p id="safety-buffer-note" className="field-note">The minimum to keep in your bank account. Use €0 to turn it off.</p>
+        <label>What can your agent buy?
+          <textarea rows="3" required value={draft.rules_text} disabled={disabled}
+            onChange={(event) => change('rules_text', event.target.value)} />
+        </label>
+        {validation && <p role="alert" className="inline-error">{validation}</p>}
+        <div className="form-actions">
+          <button className="button primary" disabled={disabled || !dirty} type="submit">{pending === 'policy' ? 'Saving…' : 'Save policy'}</button>
+          <button className="button quiet" type="button" disabled={!!pending} onClick={cancel}>Cancel</button>
+        </div>
+      </> : <p className="field-note">Waiting for this agent’s spending policy.</p>}
     </form>
-  </details>;
+  );
 }
 
 function productIcon(order) {
@@ -208,10 +250,16 @@ function DemoControls({ mutate, disabled, pending }) {
 
 export default function App() {
   const state = useEvents();
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const policyButton = useRef(null);
   const { data, connected, lastSync, connectionError, actionError, notice, pending, mutate, refresh } = state;
   const orders = (data?.orders || []).filter((order) => order.agent_id === agentId);
   const requestOrder = orders.find((order) => order.order_id === data?.agent_run?.order_id);
   const disabled = !connected || !!pending;
+  const closePolicy = () => {
+    setPolicyOpen(false);
+    policyButton.current?.focus();
+  };
   return <><a className="skip-link" href="#purchases-title">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><Icon name="lock" size={29} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Connected' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes balance={data?.balance} modes={data?.modes} /></div></div></header>
     <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag"><Icon name="lock" size={14} />Test workspace</span></div>
       {connectionError && <div className="message connection-message" role="alert"><Icon name="alert" /><div><strong>{data ? 'Updates paused. Showing the last confirmed state.' : 'Waiting for the backend.'}</strong><p>{connectionError}{lastSync ? ` Last updated ${lastSync.toLocaleTimeString('en-GB')}.` : ''} Retrying automatically.</p></div><button className="button secondary" onClick={() => refresh()}>Retry now</button></div>}
@@ -219,11 +267,13 @@ export default function App() {
       {notice && <div className="message success-message" role="status"><Icon name="check" /><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={state.dismissNotice}><Icon name="close" size={17} /></button></div>}
       <Budget data={data} orders={orders} />
       <div className="main-grid request-layout">
-        <AgentRequest run={data?.agent_run} order={requestOrder} log={data?.log} connected={connected} disabled={disabled || !data?.mandate} />
+        <AgentRequest run={data?.agent_run} order={requestOrder} log={data?.log} connected={connected} disabled={disabled || !data?.mandate}
+          policyOpen={policyOpen} policyButton={policyButton} onTogglePolicy={() => setPolicyOpen((open) => !open)}>
+          <Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} open={policyOpen} onClose={closePolicy} />
+        </AgentRequest>
         <div className="control-column"><Purchases orders={orders} data={data} mutate={mutate} disabled={disabled} pending={pending} /></div>
         <aside className="activity-column" aria-label="Activity and controls">
           <Activity log={data?.log || []} data={data} />
-          <Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} />
           <Shops merchants={data?.merchants} />
           <DemoControls mutate={mutate} disabled={disabled || data?.agent_run?.state === 'running'} pending={pending} />
         </aside>

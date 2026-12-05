@@ -12,18 +12,31 @@ const headphones = cart('Wireless headphones', 89, 'electronics');
 
 test.beforeEach(async ({ request }) => { expect((await request.post(`${api}/reset`)).ok()).toBeTruthy(); });
 
-test('empty state keeps supporting information collapsed and policy drafts survive polling', async ({ page }) => {
+test('Ask your agent shows policy on demand, preserves drafts and saves the safety buffer', async ({ page, request }) => {
   await page.goto('/');
   await expect(page.getByText('Ready when your agent is.')).toBeVisible();
-  await expect(page.getByLabel('Total budget (€)')).not.toBeVisible();
-  await page.locator('.policy > summary').click();
-  await page.getByLabel('Total budget (€)').fill('300');
+  const agentPanel = page.getByRole('region', { name: 'Ask your agent' });
+  const editPolicy = agentPanel.getByRole('button', { name: 'Edit policy' });
+  const budget = agentPanel.getByLabel('Total budget (€)');
+  const buffer = agentPanel.getByLabel('Safety buffer (€)');
+  await expect(budget).not.toBeVisible();
+  await editPolicy.click();
+  await expect(buffer).toHaveValue('50');
+  await budget.fill('300');
+  await buffer.fill('225');
+  await editPolicy.click();
   await page.waitForTimeout(1400);
-  await expect(page.getByLabel('Total budget (€)')).toHaveValue('300');
-  await page.getByRole('button', { name: 'Save policy' }).click();
+  await editPolicy.click();
+  await expect(budget).toHaveValue('300');
+  await expect(buffer).toHaveValue('225');
+  await agentPanel.getByRole('button', { name: 'Save policy' }).click();
   await expect(page.getByText('Spending policy saved.')).toBeVisible();
   await expect(page.getByTestId('remaining')).toHaveText('€300.00');
-  await expect(page.getByLabel('Total budget (€)')).not.toBeVisible();
+  await expect(budget).not.toBeVisible();
+  await expect(editPolicy).toBeFocused();
+  const purchase = await submit(request, cart('Office paper', 30));
+  expect(purchase.decision).toBe('refused');
+  expect(purchase.reasons.join(' ')).toContain('€225.00 safety buffer');
 });
 
 test('real stub API supports all five statuses, filtering, and confirmed approval/rejection', async ({ page, request }) => {
@@ -151,6 +164,9 @@ test('projector and mobile layouts show payment modes and bank balance before an
   await expect(services).toContainText('Stripe test');
   await expect(services).toContainText('AI live');
   await expect(services).toBeInViewport({ ratio: 1 });
+  const editPolicy = page.getByRole('button', { name: 'Edit policy' });
+  await expect(editPolicy).toBeInViewport({ ratio: 1 });
+  await expect(editPolicy).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('heading', { name: 'Service modes' })).not.toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await mkdir('.impeccable/review', { recursive: true });
