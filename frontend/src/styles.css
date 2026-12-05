@@ -582,3 +582,6 @@ input:focus, textarea:focus { border-color: var(--ink); outline: 0; }
   .money-facts { grid-template-columns: 1fr 1fr; row-gap: 10px; }
   .money-facts > div:nth-child(3) { padding-left: 0; border-left: 0; }
 }
+
+/* Brand mark (BrandMark.jsx) keeps its own colours and size. */
+.brand .brand-mark, .pitch-brand .brand-mark { width: 30px; height: 30px; display: block; }

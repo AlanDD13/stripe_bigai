@@ -1,4 +1,5 @@
 import Icon from './Icon.jsx';
+import BrandMark from './BrandMark.jsx';
 import './landing.css';
 
 const research = [
@@ -63,7 +64,7 @@ export default function Landing() {
   return <div className="pitch-page">
     <a className="skip-link" href="#pitch-main">Skip to the pitch</a>
     <header className="pitch-header pitch-shell">
-      <a className="pitch-brand" href="/pitch" aria-label="SpendLock AI pitch"><Icon name="lock" size={24} /><span>SpendLock <b>AI</b></span></a>
+      <a className="pitch-brand" href="/pitch" aria-label="SpendLock AI pitch"><BrandMark size={30} /><span>SpendLock <b>AI</b></span></a>
       <nav aria-label="Presentation"><a href="#how-it-works">How it works</a><a href="#business">Business model</a></nav>
     </header>
     <main id="pitch-main">
