@@ -140,3 +140,16 @@ def test_check_is_pure_for_unknown_registry():
     c = Cart(merchant_domain="new-shop.example", items=[CartItem(name="x", price_eur=5)])
     r = merchant_risk.check(c, {REAL: Merchant(domain=REAL, status="trusted", source="mandate")}, reg={})
     assert r.status == "new" and r.signals == [] and r.hold
+
+
+def test_bank_history_upgrades_seeded_shop_source(client, monkeypatch):
+    monkeypatch.setattr(obp_svc, "get_known_merchants", lambda acct: [REAL], raising=False)
+    client.post("/reset")
+    shops = {m["domain"]: m for m in client.get("/merchants").json()}
+    assert shops[REAL] == {"domain": REAL, "status": "trusted", "source": "bank_history"}
+
+
+def test_evaluate_response_carries_shop_fields(client):
+    r = client.post("/evaluate-cart", json=shop_cart(SCAM)).json()
+    assert r["merchant_status"] == "suspected_scam"
+    assert len(r["risk_signals"]) == 3

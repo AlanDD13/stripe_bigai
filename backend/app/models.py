@@ -74,6 +74,8 @@ class EvaluateResponse(BaseModel):
     decision: Decision
     reasons: List[str]
     total_eur: float
+    merchant_status: Optional[Literal["trusted", "new", "blocked", "suspected_scam"]] = None
+    risk_signals: List[str] = []
 
 
 class LogLine(BaseModel):

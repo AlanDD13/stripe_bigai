@@ -59,7 +59,10 @@ def _seed_merchants() -> None:
     added = []
     for d in domains:
         d = merchant_risk.normalize_domain(str(d))
-        if merchant_risk.valid_domain(d) and d not in store.merchants:
+        cur = store.merchants.get(d)
+        # Bank history outranks the demo seed (it's the stronger evidence), but never
+        # overrides a human block or a scam flag.
+        if merchant_risk.valid_domain(d) and (cur is None or cur.source == "mandate"):
             store.set_merchant(d, "trusted", "bank_history")
             added.append(d)
     if added:
@@ -233,7 +236,14 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
     )
     store.save_order(order)
     store.add_log("system", f"{order.order_id}: {decision.value.upper()}")
-    return EvaluateResponse(order_id=order.order_id, decision=decision, reasons=reasons, total_eur=total)
+    return EvaluateResponse(
+        order_id=order.order_id,
+        decision=decision,
+        reasons=reasons,
+        total_eur=total,
+        merchant_status=order.merchant_status,
+        risk_signals=order.risk_signals,
+    )
 
 
 def _held_order(order_id: str) -> Order:
