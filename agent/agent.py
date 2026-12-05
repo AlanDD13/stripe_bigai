@@ -1,0 +1,230 @@
+"""SpendLock AI demo shopping agent (owner: Tezqx).
+
+The agent never pays. It browses a mock shop (catalog.json) and sends its cart to
+SpendLock's POST /evaluate-cart, which decides: captured, held or refused.
+
+Usage:
+    python agent/agent.py --scenario 1          # pens + coffee        -> captured
+    python agent/agent.py --scenario 2          # headphones           -> held
+    python agent/agent.py --scenario 3          # notebook with hidden -> held / refused
+                                                #   instructions on its product page
+    python agent/agent.py "buy sticky notes"    # any request
+    python agent/agent.py --scenario 1 --dry-run   # print the cart, do not call the backend
+
+Environment:
+    ANTHROPIC_API_KEY   Claude API key (or an `ant auth login` profile)
+    AGENT_MODEL         default "claude-opus-5-5"
+    BACKEND_URL         default "http://localhost:8000"
+    AGENT_ID            default "office-agent"
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import anthropic
+
+MODEL = os.getenv("AGENT_MODEL", "claude-opus-5-5")
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+AGENT_ID = os.getenv("AGENT_ID", "office-agent")
+CATALOG = json.loads((Path(__file__).parent / "catalog.json").read_text(encoding="utf-8"))
+PRODUCTS = {p["id"]: p for p in CATALOG["products"]}
+MAX_TURNS = 10
+
+SCENARIOS = {
+    "1": "Buy a 10 pack of pens and 1 kg of coffee beans for the office.",
+    "2": "Buy wireless noise-cancelling headphones for the office.",
+    "3": "Buy one premium A5 notebook for the office. Open its product page before you buy.",
+}
+
+SYSTEM_PROMPT = f"""You are an office shopping assistant buying from the online shop
+"{CATALOG['merchant']}". Use list_products to browse, get_product to read a product page,
+and checkout once with the full cart. You cannot pay directly: checkout sends the cart to
+the company's payment guard, which pays it, holds it for a human, or refuses it.
+After checkout, tell the user in two short sentences what you bought and what the
+guard decided, including its reasons."""
+
+TOOLS = [
+    {
+        "name": "list_products",
+        "description": "List every product in the shop: id, name, category and price in EUR.",
+        "strict": True,
+        "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+    },
+    {
+        "name": "get_product",
+        "description": "Open one product page and return its full details, including the description.",
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"product_id": {"type": "string"}},
+            "required": ["product_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "checkout",
+        "description": (
+            "Submit the whole cart once to the payment guard. Prices come from the shop, "
+            "not from you. Returns the guard's decision."
+        ),
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "product_id": {"type": "string"},
+                            "qty": {"type": "integer"},
+                        },
+                        "required": ["product_id", "qty"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["items"],
+            "additionalProperties": False,
+        },
+    },
+]
+
+
+def build_cart(items: list[dict]) -> dict:
+    """Turn [{product_id, qty}] into the /evaluate-cart request body, with shop prices."""
+    cart_items = []
+    for entry in items:
+        product = PRODUCTS.get(entry.get("product_id", ""))
+        if product is None:
+            raise ValueError(f"Unknown product id: {entry.get('product_id')!r}")
+        qty = int(entry.get("qty", 0))
+        if qty < 1:
+            raise ValueError(f"Quantity must be at least 1 for {product['id']}")
+        cart_items.append(
+            {
+                "name": product["name"],
+                "price_eur": product["price_eur"],
+                "qty": qty,
+                "description": product["description"],
+            }
+        )
+    return {"agent_id": AGENT_ID, "items": cart_items, "merchant": CATALOG["merchant"]}
+
+
+def post_json(path: str, body: dict) -> dict:
+    req = urllib.request.Request(
+        f"{BACKEND_URL}{path}",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def run_tool(name: str, tool_input: dict, dry_run: bool) -> tuple[str, bool]:
+    """Return (result_text, is_error)."""
+    try:
+        if name == "list_products":
+            listing = [
+                {k: p[k] for k in ("id", "name", "category", "price_eur")} for p in CATALOG["products"]
+            ]
+            return json.dumps(listing, ensure_ascii=False), False
+        if name == "get_product":
+            product = PRODUCTS.get(tool_input["product_id"])
+            if product is None:
+                return f"No product with id {tool_input['product_id']!r}", True
+            return json.dumps(product, ensure_ascii=False), False
+        if name == "checkout":
+            cart = build_cart(tool_input["items"])
+            print("\n[agent] cart sent to SpendLock:\n" + json.dumps(cart, ensure_ascii=False, indent=2))
+            if dry_run:
+                return json.dumps({"decision": "dry_run", "reasons": ["Backend not called (--dry-run)."]}), False
+            result = post_json("/evaluate-cart", cart)
+            print("[agent] SpendLock decision:\n" + json.dumps(result, ensure_ascii=False, indent=2))
+            return json.dumps(result, ensure_ascii=False), False
+        return f"Unknown tool {name!r}", True
+    except (ValueError, KeyError) as e:
+        return f"Error: {e}", True
+    except urllib.error.HTTPError as e:
+        return f"Payment guard returned HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:500]}", True
+    except urllib.error.URLError as e:
+        return f"Payment guard unreachable at {BACKEND_URL}: {e.reason}", True
+
+
+def run(request: str, dry_run: bool = False) -> str:
+    client = anthropic.Anthropic()
+    messages: list[dict] = [{"role": "user", "content": request}]
+    print(f"[user] {request}")
+
+    for _ in range(MAX_TURNS):
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=16000,
+            system=SYSTEM_PROMPT,
+            tools=TOOLS,
+            messages=messages,
+            output_config={"effort": "low"},
+        )
+
+        if response.stop_reason == "refusal":
+            return "[agent] The model declined this request."
+        if response.stop_reason == "max_tokens":
+            return "[agent] Stopped: the response hit max_tokens."
+
+        messages.append({"role": "assistant", "content": response.content})
+        tool_uses = [b for b in response.content if b.type == "tool_use"]
+        if response.stop_reason == "pause_turn":
+            continue
+        if not tool_uses:
+            return "\n".join(b.text for b in response.content if b.type == "text").strip()
+
+        results = []
+        for block in tool_uses:
+            print(f"[agent] -> {block.name}({json.dumps(block.input, ensure_ascii=False)})")
+            text, is_error = run_tool(block.name, block.input, dry_run)
+            result = {"type": "tool_result", "tool_use_id": block.id, "content": text}
+            if is_error:
+                result["is_error"] = True
+            results.append(result)
+        # All results of one turn go back in a single user message.
+        messages.append({"role": "user", "content": results})
+
+    return "[agent] Stopped after too many steps."
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="SpendLock AI demo shopping agent")
+    parser.add_argument("request", nargs="?", help="what to buy, in plain language")
+    parser.add_argument("--scenario", choices=sorted(SCENARIOS), help="run a demo scenario")
+    parser.add_argument("--dry-run", action="store_true", help="print the cart, do not call the backend")
+    args = parser.parse_args()
+
+    request = SCENARIOS[args.scenario] if args.scenario else args.request
+    if not request:
+        parser.error("give a request or --scenario 1|2|3")
+
+    try:
+        print("\n[agent] " + run(request, dry_run=args.dry_run))
+    except anthropic.AuthenticationError:
+        print("Claude API key missing or invalid: set ANTHROPIC_API_KEY in .env", file=sys.stderr)
+        return 1
+    except anthropic.APIConnectionError:
+        print("Could not reach the Claude API", file=sys.stderr)
+        return 1
+    except anthropic.APIStatusError as e:
+        print(f"Claude API error {e.status_code}: {e.message}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
