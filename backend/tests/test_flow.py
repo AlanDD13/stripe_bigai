@@ -214,3 +214,11 @@ def test_reset_clears_finished_agent_run(client, monkeypatch):
     monkeypatch.setattr(main, "agent_runner", fake)
     assert client.post("/reset").status_code == 200
     assert calls == [1]
+
+
+def test_refused_cart_lists_only_refusal_reasons(client):
+    big = {"name": "Ergonomic office chair", "price_eur": 250.0, "qty": 1, "category": "office"}
+    r = client.post("/evaluate-cart", json=cart(big)).json()
+    assert r["decision"] == "refused"
+    assert not any("auto-pay limit" in x for x in r["reasons"])
+    assert any("remaining budget" in x for x in r["reasons"])

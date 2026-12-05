@@ -173,7 +173,9 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
     co = checkout_check.check(cart)
     refuse = result.refuse + shop.refuse + co.refuse
     hold = result.hold + shop.hold + co.hold
-    reasons = refuse + hold
+    # A refused cart doesn't list "needs your OK" reasons (auto-pay limit, first purchase):
+    # they suggest it could still be approved. Checkout-tampering evidence stays.
+    reasons = (refuse + co.hold) if refuse else hold
     for r in reasons:
         store.add_log("rules", r)
     for sig in shop.signals:
