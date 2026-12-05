@@ -130,9 +130,10 @@ def health() -> dict:
 @app.post("/mandate", response_model=Mandate)
 def set_mandate(m: Mandate) -> Mandate:
     store.set_mandate(m)
+    buf = f", safety buffer €{m.min_balance_eur:.0f}" if m.min_balance_eur > 0 else ""
     store.add_log(
         "human",
-        f"Mandate for {m.agent_id}: €{m.cap_eur:.0f} budget, auto-pay under €{m.auto_approve_under_eur:.0f}",
+        f"Mandate for {m.agent_id}: €{m.cap_eur:.0f} budget, auto-pay under €{m.auto_approve_under_eur:.0f}{buf}",
     )
     return m
 

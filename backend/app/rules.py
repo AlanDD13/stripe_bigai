@@ -41,6 +41,11 @@ def check(
 
     if total > balance_eur:
         r.refuse.append(f"€{total:.2f} is more than the bank balance (€{balance_eur:.2f})")
+    elif mandate.min_balance_eur > 0 and round(balance_eur - total, 2) < round(mandate.min_balance_eur, 2):
+        after = round(balance_eur - total, 2)
+        r.refuse.append(
+            f"Would leave your bank balance at €{after:.2f}, below your €{mandate.min_balance_eur:.2f} safety buffer"
+        )
     if total > remaining:
         r.refuse.append(f"€{total:.2f} exceeds the remaining budget (€{remaining:.2f} of €{mandate.cap_eur:.2f})")
     if total >= mandate.auto_approve_under_eur:
