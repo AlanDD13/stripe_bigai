@@ -16,7 +16,7 @@ load_dotenv()
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from . import judge, merchant_risk, obp_svc, rules, store, stripe_svc  # noqa: E402
+from . import checkout_check, judge, merchant_risk, obp_svc, rules, store, stripe_svc  # noqa: E402
 from .models import (  # noqa: E402
     AgentLogIn,
     AgentRun,
@@ -169,7 +169,10 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
         store.add_log("obp", f"Balance unavailable: {type(e).__name__}")
     result = rules.check(cart, mandate, bal, store.spent_eur(cart.agent_id), list(store.orders.values()))
     shop = merchant_risk.check(cart, dict(store.merchants))
-    reasons = result.refuse + shop.refuse + result.hold + shop.hold
+    co = checkout_check.check(cart)
+    refuse = result.refuse + shop.refuse + co.refuse
+    hold = result.hold + shop.hold + co.hold
+    reasons = refuse + hold
     for r in reasons:
         store.add_log("rules", r)
     for sig in shop.signals:
@@ -179,8 +182,7 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
         store.set_merchant(domain, "suspected_scam", "auto")
         store.add_log("system", f"{domain} flagged as a likely scam shop")
 
-    refuse = result.refuse or shop.refuse
-    decision = Decision.refused if refuse else (Decision.held if (result.hold or shop.hold) else Decision.captured)
+    decision = Decision.refused if refuse else (Decision.held if hold else Decision.captured)
 
     # 2. AI judge: can only make the decision stricter. On refused carts it runs
     #    for explanation only (e.g. to surface prompt injection); refused stays refused.
@@ -205,6 +207,7 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
     pi_id = None
     if decision != Decision.refused:
         try:
+            # Stripe always reserves the agent's quoted total, never checkout.total_eur.
             pi_id = stripe_svc.hold(
                 int(round(total * 100)), "eur", {"agent_id": cart.agent_id, "merchant": cart.merchant}
             )
@@ -233,6 +236,8 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
         merchant_domain=merchant_risk.normalize_domain(cart.merchant_domain) if cart.merchant_domain else None,
         merchant_status=shop.status,
         risk_signals=shop.signals,
+        quoted_total_eur=total if cart.checkout is not None else None,
+        checkout_total_eur=cart.checkout.total_eur if cart.checkout is not None else None,
     )
     store.save_order(order)
     store.add_log("system", f"{order.order_id}: {decision.value.upper()}")

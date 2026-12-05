@@ -30,11 +30,18 @@ class CartItem(BaseModel):
     market_price_eur: Optional[float] = Field(None, gt=0, description="Typical price for this product")
 
 
+class CheckoutQuote(BaseModel):
+    total_eur: float = Field(ge=0)
+    payee: str = Field(max_length=253)
+    items: List[CartItem] = []
+
+
 class Cart(BaseModel):
     agent_id: str = "office-agent"
     merchant: str = "Demo Office Shop"
     merchant_domain: Optional[str] = Field(None, max_length=253)
     items: List[CartItem]
+    checkout: Optional[CheckoutQuote] = None
 
     @property
     def total_eur(self) -> float:
@@ -67,6 +74,8 @@ class Order(BaseModel):
     merchant_domain: Optional[str] = None
     merchant_status: Optional[Literal["trusted", "new", "blocked", "suspected_scam"]] = None
     risk_signals: List[str] = []
+    quoted_total_eur: Optional[float] = None
+    checkout_total_eur: Optional[float] = None
 
 
 class EvaluateResponse(BaseModel):
