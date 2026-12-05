@@ -27,11 +27,13 @@ class CartItem(BaseModel):
     qty: int = Field(1, ge=1)
     description: str = ""
     category: str = ""
+    market_price_eur: Optional[float] = Field(None, gt=0, description="Typical price for this product")
 
 
 class Cart(BaseModel):
     agent_id: str = "office-agent"
     merchant: str = "Demo Office Shop"
+    merchant_domain: Optional[str] = Field(None, max_length=253)
     items: List[CartItem]
 
     @property
@@ -62,6 +64,9 @@ class Order(BaseModel):
     reasons: List[str]
     payment_intent_id: Optional[str] = None
     created_at: float
+    merchant_domain: Optional[str] = None
+    merchant_status: Optional[Literal["trusted", "new", "blocked", "suspected_scam"]] = None
+    risk_signals: List[str] = []
 
 
 class EvaluateResponse(BaseModel):
@@ -107,6 +112,12 @@ class AgentRun(BaseModel):
     order_id: Optional[str] = None
 
 
+class Merchant(BaseModel):
+    domain: str
+    status: Literal["trusted", "blocked", "suspected_scam"]
+    source: Literal["mandate", "bank_history", "human", "auto"]
+
+
 class EventsResponse(BaseModel):
     mandate: Optional[Mandate]
     balance: Optional[Balance]
@@ -115,3 +126,4 @@ class EventsResponse(BaseModel):
     log: List[LogLine]
     modes: Modes = Modes()
     agent_run: AgentRun = AgentRun()
+    merchants: List[Merchant] = []

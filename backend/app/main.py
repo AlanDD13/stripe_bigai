@@ -7,7 +7,7 @@ import importlib
 import os
 import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import List, Optional
 
 from dotenv import load_dotenv
 
@@ -16,7 +16,7 @@ load_dotenv()
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from . import judge, obp_svc, rules, store, stripe_svc  # noqa: E402
+from . import judge, merchant_risk, obp_svc, rules, store, stripe_svc  # noqa: E402
 from .models import (  # noqa: E402
     AgentLogIn,
     AgentRun,
@@ -28,6 +28,7 @@ from .models import (  # noqa: E402
     EventsResponse,
     JudgeResult,
     Mandate,
+    Merchant,
     Order,
 )
 
@@ -38,6 +39,31 @@ def _seed() -> None:
     if store.get_mandate(DEFAULT_AGENT) is None:
         store.set_mandate(Mandate())
         store.add_log("system", "Default mandate loaded: €200 budget, auto-pay under €50")
+    _seed_merchants()
+
+
+def _seed_merchants() -> None:
+    """Trusted shops: the demo's known shop, plus shops the bank says you've paid before (OBP)."""
+    for d in merchant_risk.DEMO_TRUSTED:
+        if d not in store.merchants:
+            store.set_merchant(d, "trusted", "mandate")
+    known = getattr(obp_svc, "get_known_merchants", None)  # A3, platonyesin-dev; optional
+    if known is None:
+        return
+    try:
+        m = store.get_mandate(DEFAULT_AGENT)
+        domains = known(m.obp_account_id if m else None) or []
+    except Exception as e:  # never block startup on the bank
+        store.add_log("obp", f"Known shops unavailable: {type(e).__name__}")
+        return
+    added = []
+    for d in domains:
+        d = merchant_risk.normalize_domain(str(d))
+        if merchant_risk.valid_domain(d) and d not in store.merchants:
+            store.set_merchant(d, "trusted", "bank_history")
+            added.append(d)
+    if added:
+        store.add_log("obp", f"Trusted from bank history: {', '.join(added)}")
 
 
 @asynccontextmanager
@@ -139,11 +165,19 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
         bal = 0.0
         store.add_log("obp", f"Balance unavailable: {type(e).__name__}")
     result = rules.check(cart, mandate, bal, store.spent_eur(cart.agent_id), list(store.orders.values()))
-    reasons = result.refuse + result.hold
+    shop = merchant_risk.check(cart, dict(store.merchants))
+    reasons = result.refuse + shop.refuse + result.hold + shop.hold
     for r in reasons:
         store.add_log("rules", r)
+    for sig in shop.signals:
+        store.add_log("rules", f"Shop warning: {sig}")
+    if shop.auto_flag and cart.merchant_domain:
+        domain = merchant_risk.normalize_domain(cart.merchant_domain)
+        store.set_merchant(domain, "suspected_scam", "auto")
+        store.add_log("system", f"{domain} flagged as a likely scam shop")
 
-    decision = Decision.refused if result.refuse else (Decision.held if result.hold else Decision.captured)
+    refuse = result.refuse or shop.refuse
+    decision = Decision.refused if refuse else (Decision.held if (result.hold or shop.hold) else Decision.captured)
 
     # 2. AI judge: can only make the decision stricter. On refused carts it runs
     #    for explanation only (e.g. to surface prompt injection); refused stays refused.
@@ -193,6 +227,9 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
         reasons=reasons,
         payment_intent_id=pi_id,
         created_at=time.time(),
+        merchant_domain=merchant_risk.normalize_domain(cart.merchant_domain) if cart.merchant_domain else None,
+        merchant_status=shop.status,
+        risk_signals=shop.signals,
     )
     store.save_order(order)
     store.add_log("system", f"{order.order_id}: {decision.value.upper()}")
@@ -258,7 +295,39 @@ def events(agent_id: str = DEFAULT_AGENT) -> EventsResponse:
         log=store.log[-100:],
         modes=_modes(),
         agent_run=_agent_run(),
+        merchants=list(store.merchants.values()),
     )
+
+
+def _domain_arg(domain: str) -> str:
+    d = merchant_risk.normalize_domain(domain)
+    if not merchant_risk.valid_domain(d):
+        raise HTTPException(422, "Not a valid shop domain")
+    return d
+
+
+@app.get("/merchants", response_model=List[Merchant])
+def merchants() -> List[Merchant]:
+    return list(store.merchants.values())
+
+
+@app.post("/merchants/{domain}/block", response_model=Merchant)
+def block_merchant(domain: str) -> Merchant:
+    d = _domain_arg(domain)
+    m = store.set_merchant(d, "blocked", "human")
+    store.add_log("human", f"Blocked shop {d}: the agent can't pay there any more")
+    return m
+
+
+@app.post("/merchants/{domain}/trust", response_model=Merchant)
+def trust_merchant(domain: str, force: bool = False) -> Merchant:
+    d = _domain_arg(domain)
+    cur = store.merchants.get(d)
+    if cur is not None and cur.status == "suspected_scam" and not force:
+        raise HTTPException(409, f"{d} was flagged as a likely scam; pass ?force=true to trust it anyway")
+    m = store.set_merchant(d, "trusted", "human")
+    store.add_log("human", f"Trusted shop {d}")
+    return m
 
 
 @app.post("/reset")

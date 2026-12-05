@@ -1,0 +1,6 @@
+{
+  "_comment": "Mocked domain registry for the demo (a real product would use WHOIS / threat-intel feeds).",
+  "officedepot.example": {"age_days": 4100, "https": true},
+  "paperclip-store.example": {"age_days": 2900, "https": true},
+  "0fficedepot-deals.shop": {"age_days": 3, "https": true}
+}

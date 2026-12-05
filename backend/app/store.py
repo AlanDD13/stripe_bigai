@@ -4,12 +4,13 @@ import time
 import uuid
 from typing import Dict, List, Optional
 
-from .models import Decision, LogLine, Mandate, Order
+from .models import Decision, LogLine, Mandate, Merchant, Order
 
 _lock = threading.Lock()
 mandates: Dict[str, Mandate] = {}
 orders: Dict[str, Order] = {}
 log: List[LogLine] = []
+merchants: Dict[str, Merchant] = {}
 
 # Orders that currently count against the budget (money taken or reserved).
 _COUNTS_AGAINST_BUDGET = {Decision.captured, Decision.held, Decision.approved}
@@ -51,8 +52,16 @@ def spent_eur(agent_id: Optional[str] = None) -> float:
     )
 
 
+def set_merchant(domain: str, status: str, source: str) -> Merchant:
+    m = Merchant(domain=domain, status=status, source=source)
+    with _lock:
+        merchants[domain] = m
+    return m
+
+
 def reset() -> None:
     with _lock:
+        merchants.clear()
         mandates.clear()
         orders.clear()
         log.clear()
