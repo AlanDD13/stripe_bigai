@@ -218,7 +218,7 @@ def test_every_product_has_a_known_shop_and_market_price():
     for p in agent.CATALOG["products"]:
         assert p["merchant_domain"] in agent.SHOPS
         assert p["market_price_eur"] > 0
-    assert set(agent.SHOPS) == {SCAM, TRUSTED, NEW_SHOP}
+    assert {SCAM, TRUSTED, NEW_SHOP} <= set(agent.SHOPS)  # the demo shops; more shops are fine
 
 
 def test_scam_deal_is_too_good_to_be_true():
@@ -366,3 +366,18 @@ def test_scenario_6_names_paperclip_and_its_eco_pack():
     assert "paperclip-store.example" in agent.SCENARIOS["6"]
     eco = [p for p in agent.CATALOG["products"] if p["merchant_domain"] == NEW_SHOP and "Eco" in p["name"]]
     assert [p["id"] for p in eco] == ["pens-100-eco-paperclip"]
+
+
+def test_food_and_cleaning_shops():
+    """Extra shops beyond the demo: two pizzerias to compare, one cleaning supplier."""
+    for domain in ("pizzeria-da-mario.example", "milano-lunch.example", "brightclean.example"):
+        assert domain in agent.SHOPS
+        assert any(p["merchant_domain"] == domain for p in agent.CATALOG["products"])
+    margheritas = [p for p in agent.CATALOG["products"] if p["name"] == "Pizza Margherita"]
+    assert {p["merchant_domain"] for p in margheritas} == {"pizzeria-da-mario.example", "milano-lunch.example"}
+    cheapest = min(margheritas, key=lambda p: p["price_eur"])
+    assert 3 * cheapest["price_eur"] <= 30  # "3 pizzas, max 30 EUR" has an answer
+    cart = agent.build_cart([{"product_id": cheapest["id"], "qty": 3}])
+    assert cart["merchant_domain"] == "pizzeria-da-mario.example"
+    with pytest.raises(ValueError, match="One checkout per shop"):
+        agent.build_cart([{"product_id": "pizza-margherita-mario", "qty": 1}, {"product_id": "water-6-lunch", "qty": 1}])
