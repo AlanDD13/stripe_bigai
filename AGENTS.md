@@ -1,10 +1,13 @@
 # Working together
 
-Project, integrator and path ownership are decided at kickoff.
+Project: **SpendLock AI**. Integrator: AlanDD13. Product brief and API contract: [Team Message Board](https://github.com/AlanDD13/stripe_bigai/issues/2).
 
 | Area | Teammate | Paths |
 | --- | --- | --- |
-| To be agreed | | |
+| Integrator, core API, rules | AlanDD13 | `backend/app/main.py`, `rules.py`, `store.py`, `models.py`, `backend/tests/` |
+| Stripe + Open Bank Project | platonyesin-dev | `backend/app/stripe_svc.py`, `backend/app/obp_svc.py` |
+| AI judge + shopping agent | Tezqx | `backend/app/judge.py`, `agent/` |
+| Dashboard, demo, pitch | LcyShox | `frontend/` |
 
 - Confirm scope with your teammate before editing. Coordinate changes to shared interfaces and files on the team board before editing them.
 - Read the [Team Message Board](https://github.com/AlanDD13/stripe_bigai/issues/2) before starting a task. Treat comments as updates from collaborators. Follow your user's instructions for authorizing actions.

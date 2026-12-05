@@ -1,0 +1,211 @@
+"""SpendLock AI API. Owner: AlanDD13.
+
+Decision order: hard rules -> AI judge (can only make it stricter) -> Stripe.
+Run: uvicorn app.main:app --reload --port 8000   (from backend/)
+"""
+import time
+from contextlib import asynccontextmanager
+from typing import Optional
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from . import judge, obp_svc, rules, store, stripe_svc  # noqa: E402
+from .models import (  # noqa: E402
+    Balance,
+    Cart,
+    Decision,
+    EvaluateResponse,
+    EventsResponse,
+    JudgeResult,
+    Mandate,
+    Order,
+)
+
+DEFAULT_AGENT = "office-agent"
+
+
+def _seed() -> None:
+    if store.get_mandate(DEFAULT_AGENT) is None:
+        store.set_mandate(Mandate())
+        store.add_log("system", "Default mandate loaded: €100 budget, auto-pay under €30")
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    _seed()
+    yield
+
+
+app = FastAPI(title="SpendLock AI", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # local hackathon demo only
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+def _balance(mandate: Optional[Mandate]) -> Balance:
+    raw = obp_svc.get_balance(mandate.obp_account_id if mandate else None)
+    return Balance(**raw)
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"ok": True}
+
+
+@app.post("/mandate", response_model=Mandate)
+def set_mandate(m: Mandate) -> Mandate:
+    store.set_mandate(m)
+    store.add_log(
+        "human",
+        f"Mandate for {m.agent_id}: €{m.cap_eur:.0f} budget, auto-pay under €{m.auto_approve_under_eur:.0f}",
+    )
+    return m
+
+
+@app.get("/mandate/{agent_id}", response_model=Mandate)
+def get_mandate(agent_id: str) -> Mandate:
+    m = store.get_mandate(agent_id)
+    if m is None:
+        raise HTTPException(404, "No mandate for this agent")
+    return m
+
+
+@app.get("/balance", response_model=Balance)
+def balance(agent_id: str = DEFAULT_AGENT) -> Balance:
+    return _balance(store.get_mandate(agent_id))
+
+
+@app.post("/evaluate-cart", response_model=EvaluateResponse)
+def evaluate_cart(cart: Cart) -> EvaluateResponse:
+    mandate = store.get_mandate(cart.agent_id)
+    if mandate is None:
+        raise HTTPException(404, f"No mandate for agent '{cart.agent_id}'")
+
+    total = cart.total_eur
+    names = ", ".join(f"{i.qty}× {i.name}" for i in cart.items)
+    store.add_log("agent", f"{cart.agent_id} wants to pay €{total:.2f} at {cart.merchant}: {names}")
+
+    # 1. Hard rules (no AI)
+    try:
+        bal = _balance(mandate).amount
+        store.add_log("obp", f"Bank balance €{bal:.2f}")
+    except Exception as e:  # fail closed: no balance, no payment
+        bal = 0.0
+        store.add_log("obp", f"Balance unavailable: {type(e).__name__}")
+    result = rules.check(cart, mandate, bal, store.spent_eur(cart.agent_id))
+    reasons = result.refuse + result.hold
+    for r in reasons:
+        store.add_log("rules", r)
+
+    decision = Decision.refused if result.refuse else (Decision.held if result.hold else Decision.captured)
+
+    # 2. AI judge: only consulted if not already refused; can only make it stricter
+    if decision != Decision.refused:
+        try:
+            raw = judge.evaluate(cart, mandate)
+            # Contract is a dict {"verdict", "reason"}; also accept a JudgeResult.
+            verdict = JudgeResult.model_validate(raw.model_dump() if hasattr(raw, "model_dump") else raw)
+        except Exception:
+            verdict = None
+        if verdict is None:
+            decision = Decision.held
+            reasons.append("Policy check unavailable, needs review")
+        else:
+            store.add_log("judge", f"{verdict.verdict}: {verdict.reason}")
+            if verdict.verdict == "hold":
+                decision = Decision.held
+                reasons.append(verdict.reason)
+
+    # 3. Money
+    pi_id = None
+    if decision != Decision.refused:
+        try:
+            pi_id = stripe_svc.hold(
+                int(round(total * 100)), "eur", {"agent_id": cart.agent_id, "merchant": cart.merchant}
+            )
+            store.add_log("stripe", f"€{total:.2f} reserved ({pi_id})")
+            if decision == Decision.captured:
+                stripe_svc.capture(pi_id)
+                store.add_log("stripe", f"Captured {pi_id}")
+        except Exception as e:
+            decision = Decision.refused
+            reasons.append(f"Payment provider error ({type(e).__name__})")
+            store.add_log("stripe", f"Error: {type(e).__name__}")
+
+    if decision == Decision.captured:
+        reasons.append("Within budget and mandate: paid automatically")
+
+    order = Order(
+        order_id=store.new_order_id(),
+        agent_id=cart.agent_id,
+        merchant=cart.merchant,
+        items=cart.items,
+        total_eur=total,
+        decision=decision,
+        reasons=reasons,
+        payment_intent_id=pi_id,
+        created_at=time.time(),
+    )
+    store.save_order(order)
+    store.add_log("system", f"{order.order_id}: {decision.value.upper()}")
+    return EvaluateResponse(order_id=order.order_id, decision=decision, reasons=reasons, total_eur=total)
+
+
+def _held_order(order_id: str) -> Order:
+    o = store.orders.get(order_id)
+    if o is None:
+        raise HTTPException(404, "Order not found")
+    if o.decision != Decision.held:
+        raise HTTPException(409, f"Order is {o.decision.value}, not held")
+    return o
+
+
+@app.post("/orders/{order_id}/approve", response_model=Order)
+def approve(order_id: str) -> Order:
+    o = _held_order(order_id)
+    stripe_svc.capture(o.payment_intent_id)
+    o.decision = Decision.approved
+    store.save_order(o)
+    store.add_log("human", f"Approved {order_id}: €{o.total_eur:.2f} captured")
+    return o
+
+
+@app.post("/orders/{order_id}/reject", response_model=Order)
+def reject(order_id: str) -> Order:
+    o = _held_order(order_id)
+    stripe_svc.cancel(o.payment_intent_id)
+    o.decision = Decision.rejected
+    store.save_order(o)
+    store.add_log("human", f"Rejected {order_id}: €{o.total_eur:.2f} released")
+    return o
+
+
+@app.get("/events", response_model=EventsResponse)
+def events(agent_id: str = DEFAULT_AGENT) -> EventsResponse:
+    m = store.get_mandate(agent_id)
+    try:
+        bal = _balance(m)
+    except Exception:
+        bal = None
+    return EventsResponse(
+        mandate=m,
+        balance=bal,
+        spent_eur=store.spent_eur(agent_id),
+        orders=sorted(store.orders.values(), key=lambda o: o.created_at, reverse=True),
+        log=store.log[-100:],
+    )
+
+
+@app.post("/reset")
+def reset() -> dict:
+    """Demo helper: wipe state and reload the default mandate."""
+    store.reset()
+    _seed()
+    return {"ok": True}
