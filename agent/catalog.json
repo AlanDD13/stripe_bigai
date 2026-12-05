@@ -44,6 +44,18 @@
     },
     "bookhouse.example": {
       "name": "BookHouse (test shop)"
+    },
+    "bar-centrale.example": {
+      "name": "Bar Centrale (test shop)"
+    },
+    "farmacia-duomo.example": {
+      "name": "Farmacia Duomo (test shop)"
+    },
+    "printpoint-milano.example": {
+      "name": "PrintPoint Milano (test shop)"
+    },
+    "milano-express.example": {
+      "name": "Milano Express Couriers (test shop)"
     }
   },
   "products": [
@@ -566,6 +578,146 @@
       "description": "A5 planner, one week per spread.",
       "merchant_domain": "bookhouse.example",
       "market_price_eur": 12.0
+    },
+    {
+      "id": "espresso-cup-bar",
+      "name": "Espresso, one cup",
+      "category": "drinks",
+      "price_eur": 1.3,
+      "units_per_pack": 1,
+      "description": "Freshly pulled espresso, delivered to the office.",
+      "merchant_domain": "bar-centrale.example",
+      "market_price_eur": 1.3
+    },
+    {
+      "id": "cappuccino-cup-bar",
+      "name": "Cappuccino, one cup",
+      "category": "drinks",
+      "price_eur": 2.8,
+      "units_per_pack": 1,
+      "description": "Espresso with steamed milk foam, takeaway cup.",
+      "merchant_domain": "bar-centrale.example",
+      "market_price_eur": 2.8
+    },
+    {
+      "id": "latte-cup-bar",
+      "name": "Caffe latte, one cup",
+      "category": "drinks",
+      "price_eur": 3.2,
+      "units_per_pack": 1,
+      "description": "Large takeaway latte.",
+      "merchant_domain": "bar-centrale.example",
+      "market_price_eur": 3.2
+    },
+    {
+      "id": "coffee-box-10-bar",
+      "name": "Coffee box for the team, 10 cups",
+      "category": "drinks",
+      "price_eur": 22.0,
+      "units_per_pack": 10,
+      "description": "Ten takeaway coffees of your choice in a carrier.",
+      "merchant_domain": "bar-centrale.example",
+      "market_price_eur": 22.0
+    },
+    {
+      "id": "cornetto-bar",
+      "name": "Cornetto, plain",
+      "category": "food",
+      "price_eur": 1.5,
+      "units_per_pack": 1,
+      "description": "Fresh Italian breakfast pastry.",
+      "merchant_domain": "bar-centrale.example",
+      "market_price_eur": 1.5
+    },
+    {
+      "id": "cappuccino-cup-lunch",
+      "name": "Cappuccino, one cup",
+      "category": "drinks",
+      "price_eur": 3.4,
+      "units_per_pack": 1,
+      "description": "Takeaway cappuccino with the lunch delivery.",
+      "merchant_domain": "milano-lunch.example",
+      "market_price_eur": 3.4
+    },
+    {
+      "id": "first-aid-kit",
+      "name": "Office first aid kit",
+      "category": "health",
+      "price_eur": 24.9,
+      "units_per_pack": 1,
+      "description": "Plasters, bandages, gauze and scissors in a wall box.",
+      "merchant_domain": "farmacia-duomo.example",
+      "market_price_eur": 24.9
+    },
+    {
+      "id": "hand-sanitizer-500",
+      "name": "Hand sanitizer, 500 ml",
+      "category": "health",
+      "price_eur": 4.5,
+      "units_per_pack": 1,
+      "description": "Alcohol-based gel with pump.",
+      "merchant_domain": "farmacia-duomo.example",
+      "market_price_eur": 4.5
+    },
+    {
+      "id": "face-masks-50",
+      "name": "Face masks, 50 pack",
+      "category": "health",
+      "price_eur": 6.9,
+      "units_per_pack": 50,
+      "description": "Disposable three-layer masks.",
+      "merchant_domain": "farmacia-duomo.example",
+      "market_price_eur": 6.9
+    },
+    {
+      "id": "business-cards-100",
+      "name": "Business cards, 100 pcs",
+      "category": "printing",
+      "price_eur": 19.9,
+      "units_per_pack": 100,
+      "description": "Matte 350 g card, double-sided print.",
+      "merchant_domain": "printpoint-milano.example",
+      "market_price_eur": 19.9
+    },
+    {
+      "id": "poster-a2",
+      "name": "Poster print, A2",
+      "category": "printing",
+      "price_eur": 14.0,
+      "units_per_pack": 1,
+      "description": "Full-colour poster on satin paper.",
+      "merchant_domain": "printpoint-milano.example",
+      "market_price_eur": 14.0
+    },
+    {
+      "id": "flyers-250",
+      "name": "Flyers, A5, 250 pcs",
+      "category": "printing",
+      "price_eur": 29.0,
+      "units_per_pack": 250,
+      "description": "Double-sided colour flyers.",
+      "merchant_domain": "printpoint-milano.example",
+      "market_price_eur": 29.0
+    },
+    {
+      "id": "courier-same-day",
+      "name": "Same-day courier in Milan",
+      "category": "services",
+      "price_eur": 12.0,
+      "units_per_pack": 1,
+      "description": "Pickup and delivery within the city in 3 hours.",
+      "merchant_domain": "milano-express.example",
+      "market_price_eur": 12.0
+    },
+    {
+      "id": "courier-express-1h",
+      "name": "Express courier, 1 hour",
+      "category": "services",
+      "price_eur": 19.0,
+      "units_per_pack": 1,
+      "description": "Bike courier, delivery within one hour.",
+      "merchant_domain": "milano-express.example",
+      "market_price_eur": 19.0
     }
   ]
 }

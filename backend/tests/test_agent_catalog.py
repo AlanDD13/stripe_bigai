@@ -416,3 +416,12 @@ def test_post_json_retries_a_dropped_connection_once_with_the_same_key(monkeypat
     monkeypatch.setattr(agent.time, "sleep", lambda s: None)
     assert agent.post_json("/evaluate-cart", {}, idempotency_key="k1") == {"decision": "captured"}
     assert seen == ["k1", "k1"]
+
+def test_cafe_and_service_shops():
+    """A cup of coffee exists (not only 1 kg of beans), and the cheaper cappuccino is at Bar Centrale."""
+    for domain in ("bar-centrale.example", "farmacia-duomo.example", "printpoint-milano.example", "milano-express.example"):
+        assert domain in agent.SHOPS
+    cappuccinos = [p for p in agent.CATALOG["products"] if p["name"] == "Cappuccino, one cup"]
+    assert min(cappuccinos, key=lambda p: p["price_eur"])["merchant_domain"] == "bar-centrale.example"
+    coffee_items = [p for p in agent.CATALOG["products"] if p["category"] == "coffee"]
+    assert [p["id"] for p in coffee_items] == ["coffee-1kg"]  # chip 1 still has exactly one coffee-beans product
