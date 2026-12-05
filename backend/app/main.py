@@ -3,6 +3,7 @@
 Decision order: hard rules -> AI judge (can only make it stricter) -> Stripe.
 Run: uvicorn app.main:app --reload --port 8000   (from backend/)
 """
+import importlib
 import os
 import time
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from . import judge, obp_svc, rules, store, stripe_svc  # noqa: E402
 from .models import (  # noqa: E402
     AgentLogIn,
+    AgentRun,
     Modes,
     Balance,
     Cart,
@@ -45,6 +47,25 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="SpendLock AI", lifespan=lifespan)
+# Feature 0: dashboard-launched agent runs. agent_runner.py is owned by Tezqx; until it
+# exists, /events.agent_run reports "idle" and the /agent/* routes are simply absent.
+try:
+    agent_runner = importlib.import_module(f"{__package__}.agent_runner")
+except ModuleNotFoundError as e:  # only "file not there yet"; real import bugs still raise
+    if e.name != f"{__package__}.agent_runner":
+        raise
+    agent_runner = None
+
+
+def _agent_run() -> AgentRun:
+    if agent_runner is None:
+        return AgentRun()
+    try:
+        return AgentRun.model_validate(agent_runner.current_run())
+    except Exception:
+        return AgentRun(state="failed", summary="Agent status unavailable")
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # local hackathon demo only
@@ -66,6 +87,10 @@ def _mode(module, default: str = "stub") -> str:
 
 def _modes() -> Modes:
     return Modes(stripe=_mode(stripe_svc), obp=_mode(obp_svc), judge=_mode(judge, os.getenv("JUDGE_MODE", "llm")))
+
+
+if agent_runner is not None:
+    app.include_router(agent_runner.router)
 
 
 @app.get("/health")
@@ -232,6 +257,7 @@ def events(agent_id: str = DEFAULT_AGENT) -> EventsResponse:
         orders=sorted(store.orders.values(), key=lambda o: o.created_at, reverse=True),
         log=store.log[-100:],
         modes=_modes(),
+        agent_run=_agent_run(),
     )
 
 
