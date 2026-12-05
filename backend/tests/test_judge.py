@@ -108,6 +108,7 @@ def test_injection_forces_hold_even_if_model_allows(fake):
     ],
 )
 def test_every_failure_holds(fake, kw):
+    fake(**kw)
     result = judge.evaluate(cart("pens-10"), MANDATE)
     assert result["verdict"] == "hold"
     assert result["reason"]
@@ -152,3 +153,19 @@ def test_reasons_are_short(fake, monkeypatch):
     monkeypatch.setenv("JUDGE_MODE", "stub")
     for ids in (("pens-10",), ("headphones",), ("gift-card-100",), ("notebook-premium",)):
         assert len(judge.evaluate(cart(*ids), MANDATE)["reason"].split()) <= judge.MAX_REASON_WORDS
+
+
+def test_empty_env_values_use_defaults(monkeypatch):
+    import importlib
+
+    monkeypatch.setenv("JUDGE_MODEL", "")
+    monkeypatch.setenv("JUDGE_TIMEOUT_S", "")
+    m = importlib.reload(judge)
+    assert m.MODEL == "claude-haiku-5-5" and m.TIMEOUT_S == 8.0
+
+
+def test_injection_holds_without_calling_the_model(fake):
+    m = fake(exc=anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com")))
+    r = judge.evaluate(cart("notebook-premium"), MANDATE)
+    assert r == {"verdict": "hold", "reason": "Hidden AI instructions in Premium A5 notebook."}
+    assert m.calls == []

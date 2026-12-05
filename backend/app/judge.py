@@ -15,8 +15,8 @@ Safety rules:
 
 Environment:
     ANTHROPIC_API_KEY   Claude API key (or an `ant auth login` profile)
-    JUDGE_MODEL         default "claude-opus-5-5"
-    JUDGE_TIMEOUT_S     default 5
+    JUDGE_MODEL         default "claude-haiku-5-5"
+    JUDGE_TIMEOUT_S     default 8
     JUDGE_MODE          "llm" (default) or "stub": offline keyword check for
                         building the rest of the app without a key
 """
@@ -30,8 +30,9 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-MODEL = os.getenv("JUDGE_MODEL", "claude-opus-5-5")
-TIMEOUT_S = float(os.getenv("JUDGE_TIMEOUT_S", "5"))
+# `or` so an empty line in .env ("JUDGE_MODEL=") falls back to the default.
+MODEL = os.getenv("JUDGE_MODEL") or "claude-haiku-5-5"  # ~1-2 s per verdict in live tests
+TIMEOUT_S = float(os.getenv("JUDGE_TIMEOUT_S") or "8")
 
 SYSTEM_PROMPT = """You are the policy judge of SpendLock, a payment guard for AI shopping agents.
 
@@ -236,14 +237,12 @@ def evaluate(cart: Any, mandate: Any) -> dict:
         if os.getenv("JUDGE_MODE", "llm").lower() == "stub":
             return _stub_evaluate(cart, mandate)
 
-        result = _llm_evaluate(cart, mandate)
-
-        # Second net: shop text that talks to AI agents always holds, even if the model allowed it.
-        if result["verdict"] == "allow":
-            where = find_injection(cart)
-            if where:
-                return _hold(f"Hidden AI instructions in {where}.")
-        return result
+        # Shop text that talks to AI agents always holds. Checked before the model,
+        # so the reason is clear even if the API is slow or down.
+        where = find_injection(cart)
+        if where:
+            return _hold(f"Hidden AI instructions in {where}.")
+        return _llm_evaluate(cart, mandate)
     except Exception:
         log.exception("judge: evaluate failed")
         return _hold("AI check failed, waiting for your approval.")
