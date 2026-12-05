@@ -20,7 +20,7 @@ function noOrderExplanation(runId, log) {
   return '';
 }
 
-export default function AgentRequest({ run, order, log = [], connected, disabled }) {
+export default function AgentRequest({ run, order, log = [], connected, disabled, policyOpen, policyButton, onTogglePolicy, children }) {
   const [draft, setDraft] = useState('');
   const [scenarios, setScenarios] = useState([]);
   const [available, setAvailable] = useState(null);
@@ -106,7 +106,12 @@ export default function AgentRequest({ run, order, log = [], connected, disabled
     <section className="panel agent-request" aria-labelledby="agent-request-title">
       <div className="section-heading">
         <h2 id="agent-request-title">Ask your agent</h2>
+        <button type="button" className="button secondary request-policy-button" ref={policyButton}
+          aria-expanded={policyOpen} aria-controls="agent-policy-editor" onClick={onTogglePolicy}>
+          <Icon name="settings" size={16} />Edit policy
+        </button>
       </div>
+      {children}
       <form className="request-form" onSubmit={send}>
         <div className="request-input">
           <label className="sr-only" htmlFor="shopping-request">What should your agent buy?</label>
