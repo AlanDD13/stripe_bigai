@@ -121,6 +121,9 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
 .order { border-top: 1px solid var(--line); }
 .order.expanded { background: #fafbf7; border-radius: 12px; border-top-color: transparent; }
 .order-held.expanded { background: #fffbef; outline: 1px solid #e8d9ab; outline-offset: -1px; }
+.order.order-highlight { outline: 2px solid #b68b26; outline-offset: -2px; border-radius: 12px; }
+.order.order-highlight.danger { outline-color: #b6473d; }
+.order.order-highlight.success { outline-color: #478460; }
 .order-from-request { background: #f9f6e8; border-radius: 12px; }
 .request-order-label { color: #765007; font-weight: 750; }
 .order-summary { padding: 14px 12px; width: 100%; border: 0; background: transparent; text-align: left; color: var(--ink); display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 137px 16px; gap: 12px; align-items: center; }
@@ -153,6 +156,8 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
 .shop-list { list-style: none; margin: 0; padding: 0 21px 8px; }
 .shop-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
 .shop-list li div { min-width: 0; }
+.shop-list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.shop-list-actions .text-button { min-height: 32px; }
 .shop-list li strong { display: block; font-size: 12px; }
 .shop-list li div span { color: var(--muted); font-size: 11px; }
 .shop-list-empty { color: var(--muted); font-size: 12px; padding: 0 21px 18px; }
@@ -216,7 +221,6 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
 .activity .section-heading { align-items: center; }
 .activity .section-heading > div { gap: 8px; }
 .activity h2 { font-size: 17px; }
-.small-label { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; text-align: right; }
 .recent-log, .log-history { list-style: none; margin: 0; padding: 0 24px; }
 .log-line { display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid #dce0d4; }
 .log-marker { width: 5px; height: 5px; margin-top: 6px; background: #969d8b; border-radius: 50%; }
@@ -247,10 +251,14 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
 .message .button { margin-left: auto; white-space: nowrap; font-size: 11px; }
 .connection-message { color: #765007; background: #fbefce; }
 .error-message { color: #8d322c; background: #fce9e5; }
-.success-message { align-items: center; color: #27563a; background: #e5f1e4; }
+.feedback-toast { position: fixed; right: 24px; bottom: 24px; z-index: 15; display: flex; align-items: start; gap: 12px; width: min(390px, calc(100vw - 32px)); padding: 14px; border: 1px solid #c9dcca; border-radius: 12px; background: #e5f1e4; color: #27563a; animation: confirm-arrive 220ms cubic-bezier(.16,1,.3,1); }
+.feedback-toast.warning { color: #654411; background: #fff3d4; border-color: #e8d9ab; }
+.feedback-toast.danger { color: #8d322c; background: #fce9e5; border-color: #edc9c4; }
+.feedback-toast > div { display: flex; gap: 9px; align-items: start; line-height: 1.55; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.feedback-toast > div svg { margin-top: 2px; }
+.feedback-toast .icon-button { flex: 0 0 32px; }
 .icon-button { display: grid; place-items: center; background: transparent; border: 0; color: inherit; width: 32px; height: 32px; margin-left: auto; border-radius: 6px; }
-.icon-button:hover { background: #cde2cb; }
-.success-message { animation: confirm-arrive 220ms cubic-bezier(.16,1,.3,1); }
+.icon-button:hover { background: #24262212; }
 @keyframes confirm-arrive { from { transform: translateY(-4px); clip-path: inset(0 0 15% 0); } to { transform: translateY(0); clip-path: inset(0); } }
 @media (min-width: 1600px) { :root { font-size: 16px; } .workspace { padding-top: 30px; } }
 @media (max-width: 1180px) {
@@ -344,7 +352,7 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
   .activity-column { display: flex; align-items: stretch; gap: 18px; }
   .request-form { padding-inline: 17px; }
   .activity h2 { font-size: 16px; }
-  .small-label { font-size: 9px; }
+  .feedback-toast { right: 16px; bottom: 16px; }
   .demo-controls { margin-top: 5px; }
   .message { flex-wrap: wrap; font-size: 11px; padding: 16px; }
   .message > div { flex: 1; min-width: 180px; }

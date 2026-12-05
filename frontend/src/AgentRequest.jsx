@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { agentId, errorMessage, request } from './api.js';
+import { formatAgentStatus } from './agentDisplay.js';
 
 const MAX_REQUEST_LENGTH = 300;
 const SYNC_TIMEOUT_MS = 100_000;
@@ -157,7 +158,7 @@ export default function AgentRequest({ run, order, log = [], connected, disabled
         )}
         {completed && !error && (
           <div className="request-outcome" role="status">
-            <p className="request-result">{summary}</p>
+            <p className="request-result">{formatAgentStatus(summary)}</p>
             {explanation && <p className="request-help">{explanation}</p>}
           </div>
         )}

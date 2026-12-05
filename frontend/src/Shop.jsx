@@ -21,7 +21,7 @@ export function ShopBadge({ status }) {
 }
 
 export function ShopActions({ domain, status, decision, mutate, disabled, pending }) {
-  if (!domain || !['held', 'refused'].includes(decision) || status === 'blocked') return null;
+  if (!domain || !['held', 'refused'].includes(decision) || !['new', 'suspected_scam'].includes(status)) return null;
   const path = `/merchants/${encodeURIComponent(domain)}`;
   const blockKey = `block-shop-${domain}`;
   const trustKey = `trust-shop-${domain}`;
@@ -42,7 +42,7 @@ export function ShopActions({ domain, status, decision, mutate, disabled, pendin
   );
 }
 
-export default function Shops({ merchants }) {
+export default function Shops({ merchants, mutate, disabled, pending }) {
   if (!Array.isArray(merchants)) return null;
   return (
     <details className="panel shops">
@@ -52,7 +52,15 @@ export default function Shops({ merchants }) {
           {merchants.map(({ domain, source, status }) => (
             <li key={domain}>
               <div><strong>{domain}</strong>{shopSources[source] && <span>{shopSources[source]}</span>}</div>
-              <ShopBadge status={status} />
+              <div className="shop-list-actions">
+                <ShopBadge status={status} />
+                {status === 'blocked' && (
+                  <button type="button" className="text-button" aria-label={`Unblock ${domain}`} disabled={disabled}
+                    onClick={() => mutate(`unblock-shop-${domain}`, `/merchants/${encodeURIComponent(domain)}/trust`, undefined, `Unblocked and trusted ${domain}.`)}>
+                    {pending === `unblock-shop-${domain}` ? 'Unblocking…' : 'Unblock'}
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

@@ -37,6 +37,10 @@ test('suspected scam shows the backend warnings and can be blocked for future or
   const retry = await submitCart(request, { ...shop, name: 'Another pen pack' });
   expect(retry.decision).toBe('refused');
   expect(retry.reasons).toContain(`You blocked ${shop.domain}`);
+  const shopEntry = shops.getByRole('listitem').filter({ hasText: shop.domain });
+  await shopEntry.getByRole('button', { name: `Unblock ${shop.domain}` }).click();
+  await expect(shopEntry).toContainText('Trusted');
+  await expect(shopEntry.getByRole('button', { name: /Unblock/ })).toHaveCount(0);
 });
 
 test('trusting a clean new shop leaves its held purchase open and applies to the next cart', async ({ page, request }) => {
@@ -50,6 +54,7 @@ test('trusting a clean new shop leaves its held purchase open and applies to the
   await page.screenshot({ path: '.impeccable/review/shop-mobile.png', fullPage: true, animations: 'disabled' });
   await purchase.getByRole('button', { name: 'Trust this shop' }).click();
   await expect(purchase.getByText('Trusted', { exact: true })).toBeVisible();
+  await expect(purchase.getByRole('button', { name: 'Block this shop' })).toHaveCount(0);
   await expect(purchase.getByRole('button', { name: 'Approve €12.00' })).toBeVisible();
   const next = await submitCart(request, { ...shop, name: 'Office folders' });
   expect(next.decision).toBe('captured');
