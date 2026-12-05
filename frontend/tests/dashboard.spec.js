@@ -60,6 +60,8 @@ test('real stub API supports all five statuses, filtering, and confirmed approva
   const notice = page.getByTestId('dashboard-notice');
   await expect(notice).toContainText('Declined · Over-budget supplies · €500.00');
   await expect(page.locator('.order-highlight').filter({ hasText: 'Over-budget supplies' })).toBeVisible();
+  await mkdir('.impeccable/review', { recursive: true });
+  await page.screenshot({ path: '.impeccable/review/purchase-feedback.png', animations: 'disabled' });
   await page.getByLabel('Filter purchases').selectOption('closed');
   await expect(page.getByText('Paid automatically', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Rejected', { exact: true })).toBeVisible();

@@ -251,12 +251,12 @@ select { max-width: 160px; border: 1px solid var(--line); color: var(--muted); b
 .message .button { margin-left: auto; white-space: nowrap; font-size: 11px; }
 .connection-message { color: #765007; background: #fbefce; }
 .error-message { color: #8d322c; background: #fce9e5; }
-.feedback-toast { position: fixed; right: 24px; bottom: 24px; z-index: 15; display: flex; align-items: start; gap: 12px; width: min(390px, calc(100vw - 32px)); padding: 14px; border: 1px solid #c9dcca; border-radius: 12px; background: #e5f1e4; color: #27563a; animation: confirm-arrive 220ms cubic-bezier(.16,1,.3,1); }
+.feedback-toast { position: fixed; right: 24px; bottom: 24px; z-index: 15; display: flex; align-items: start; gap: 12px; width: min(390px, calc(100vw - 32px)); padding: 14px; border: 1px solid #c9dcca; border-radius: 12px; background: #e5f1e4; color: #27563a; pointer-events: none; animation: confirm-arrive 220ms cubic-bezier(.16,1,.3,1); }
 .feedback-toast.warning { color: #654411; background: #fff3d4; border-color: #e8d9ab; }
 .feedback-toast.danger { color: #8d322c; background: #fce9e5; border-color: #edc9c4; }
 .feedback-toast > div { display: flex; gap: 9px; align-items: start; line-height: 1.55; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
 .feedback-toast > div svg { margin-top: 2px; }
-.feedback-toast .icon-button { flex: 0 0 32px; }
+.feedback-toast .icon-button { flex: 0 0 32px; pointer-events: auto; }
 .icon-button { display: grid; place-items: center; background: transparent; border: 0; color: inherit; width: 32px; height: 32px; margin-left: auto; border-radius: 6px; }
 .icon-button:hover { background: #24262212; }
 @keyframes confirm-arrive { from { transform: translateY(-4px); clip-path: inset(0 0 15% 0); } to { transform: translateY(0); clip-path: inset(0); } }
