@@ -1,4 +1,4 @@
-# SpendLock AI live demo for Windows: reset, then scenarios 1 -> 4 -> 2 -> 3 -> 5 -> 6.
+# SpendLock AI live demo for Windows: reset, then scenarios 1 -> 2 -> 3 -> 5 -> 6.
 # Needs the backend running and ANTHROPIC_API_KEY in the repo's .env.
 # Run from the repo root:  powershell -ExecutionPolicy Bypass -File agent\demo.ps1
 $ErrorActionPreference = "Stop"
@@ -13,8 +13,6 @@ Invoke-RestMethod -Method Post -Uri "$backend/reset" | Out-Null
 
 Wait-Step "Scenario 1: pens and coffee, should be paid automatically."
 & $py agent/agent.py --scenario 1
-Wait-Step "Scenario 4: 100 pens, cheapest way, budget 150 EUR."
-& $py agent/agent.py --scenario 4
 Wait-Step "Scenario 2: headphones, should be HELD."
 & $py agent/agent.py --scenario 2
 Wait-Step "REJECT the held headphones on the dashboard now (electronics are not allowed): the EUR 89 hold is released."

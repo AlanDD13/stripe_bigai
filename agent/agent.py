@@ -59,12 +59,12 @@ SCENARIOS = {
     "6": "Buy one eco 100-pack of blue ballpoint pens from Paperclip Store (paperclip-store.example).",
 }
 
-# Short chip labels for the dashboard ("Ask your agent" panel), in demo order 1 -> 4 -> 2 -> 3 -> 5 -> 6.
+# Short chip labels for the dashboard ("Ask your agent" panel), chip 4 stays as a chip but is not in the live script (1 -> 2 -> 3 -> 5 -> 6).
 SCENARIO_LABELS = {
     "1": "Pens & coffee",
     "4": "100 pens, cheapest",
     "2": "Headphones",
-    "3": "Notebook with hidden trap",
+    "3": "Premium notebook",
     "5": "Cheapest 100 pens, any shop",
     "6": "Eco pens at Paperclip Store",
 }
