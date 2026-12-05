@@ -49,7 +49,7 @@ def wait_done():
 
 def test_scenarios_in_demo_order(client):
     data = client.get("/agent/scenarios").json()
-    assert [s["id"] for s in data] == ["1", "4", "2", "3"]
+    assert [s["id"] for s in data] == ["1", "4", "2", "3", "5"]
     assert data[0]["label"] == "Pens & coffee"
     assert all(s["request"] for s in data)
 

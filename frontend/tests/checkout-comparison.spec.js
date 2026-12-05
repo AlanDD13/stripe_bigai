@@ -7,26 +7,26 @@ test('checkout comparison shows the requested amount while approval uses the res
   const response = await request.post(`${api}/evaluate-cart`, { data: {
     merchant: 'Paperclip Store', merchant_domain: 'paperclip-store.example',
     items: [{ name: 'Eco 100-pack', price_eur: 34, qty: 1 }],
+    checkout: { total_eur: 41.5, payee: 'paperclip-store.example' },
   } });
   expect(response.ok()).toBeTruthy();
-  let checkout = 41.50;
-  await page.route('**/api/events?**', async (route) => {
-    const snapshot = await route.fetch();
-    const data = await snapshot.json();
-    const orders = data.orders.map((order) => ({ ...order, quoted_total_eur: 34, checkout_total_eur: checkout }));
-    await route.fulfill({ response: snapshot, json: { ...data, orders } });
-  });
+  expect(await response.json()).toMatchObject({ decision: 'held', total_eur: 34 });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   const comparison = page.getByRole('group', { name: 'Checkout price comparison' });
   await expect(comparison).toContainText('Quoted €34.00');
   await expect(comparison).toContainText('Checkout €41.50');
   await expect(comparison).toContainText('+€7.50');
-  await expect(page.getByRole('button', { name: 'Approve €34.00' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve €34.00' })).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-  checkout = 34;
-  await expect(comparison).toHaveCount(0);
-  checkout = null;
-  await expect(comparison).toHaveCount(0);
+  for (const [name, checkout] of [['Matching envelope quote', { total_eur: 12, payee: 'officedepot.example' }], ['Legacy binder cart', undefined]]) {
+    const unchanged = await request.post(`${api}/evaluate-cart`, { data: {
+      merchant: 'Office Depot', merchant_domain: 'officedepot.example',
+      items: [{ name, price_eur: 12, qty: 1 }], checkout,
+    } });
+    expect(unchanged.ok()).toBeTruthy();
+    await page.getByRole('button', { name: new RegExp(name) }).click();
+    await expect(comparison).toHaveCount(0);
+  }
 });

@@ -7,6 +7,57 @@
   "transactions": [
     {
       "details": {
+        "description": "SpendLock demo A3 balance preservation",
+        "value": {
+          "currency": "EUR",
+          "amount": "10.00"
+        }
+      }
+    },
+    {
+      "details": {
+        "description": "SpendLock demo A3 Office Depot payment 1",
+        "value": {
+          "currency": "EUR",
+          "amount": "-4.00"
+        }
+      },
+      "other_account": {
+        "account_routings": [
+          {
+            "scheme": "AccountNumber",
+            "address": "2612050001"
+          }
+        ],
+        "bank_routing": {
+          "scheme": "OBP",
+          "address": "sl.26.it"
+        }
+      }
+    },
+    {
+      "details": {
+        "description": "SpendLock demo A3 Office Depot payment 2",
+        "value": {
+          "currency": "EUR",
+          "amount": "-6.00"
+        }
+      },
+      "other_account": {
+        "account_routings": [
+          {
+            "scheme": "AccountNumber",
+            "address": "2612050001"
+          }
+        ],
+        "bank_routing": {
+          "scheme": "OBP",
+          "address": "sl.26.it"
+        }
+      }
+    },
+    {
+      "details": {
         "description": "SpendLock sandbox demo seed",
         "value": {
           "currency": "EUR",
