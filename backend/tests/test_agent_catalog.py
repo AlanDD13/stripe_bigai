@@ -111,3 +111,96 @@ def test_status_line_mirrors_decision(decision, label):
     assert "EUR 89.00" in line and "Electronics not allowed." in line
     if decision in ("held", "refused", "rejected"):
         assert "PAID" not in line.replace("not paid", "")
+
+
+# --- run contract for the dashboard "Ask your agent" panel (POST /agent/run) ---
+from types import SimpleNamespace  # noqa: E402
+
+
+def _reply(stop_reason, *blocks):
+    return SimpleNamespace(stop_reason=stop_reason, content=list(blocks))
+
+
+def _text(t):
+    return SimpleNamespace(type="text", text=t)
+
+
+def _checkout(items):
+    return SimpleNamespace(type="tool_use", id="tu_1", name="checkout", input={"items": items})
+
+
+def _fake_agent(monkeypatch, replies, decision=None):
+    replies = list(replies)
+    client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: replies.pop(0)))
+    monkeypatch.setattr(agent.anthropic, "Anthropic", lambda *a, **k: client)
+    monkeypatch.setattr(agent, "agent_log", lambda *a, **k: None)
+    if decision is not None:
+        monkeypatch.setattr(agent, "post_json", lambda path, body: dict(decision))
+
+
+def _main(monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", ["agent.py", *argv])
+    return agent.main()
+
+
+def test_run_success_exits_0_and_prints_status_last(monkeypatch, capsys):
+    _fake_agent(
+        monkeypatch,
+        [_reply("tool_use", _checkout([{"product_id": "headphones", "qty": 1}])), _reply("end_turn", _text("Done."))],
+        decision={"order_id": "ord_1", "decision": "held", "reasons": ["Electronics not allowed."], "total_eur": 89.0},
+    )
+    assert _main(monkeypatch, "buy headphones") == 0
+    last = capsys.readouterr().out.strip().splitlines()[-1]
+    assert last.startswith("Status: WAITING FOR YOUR APPROVAL") and "EUR 89.00" in last
+
+
+def test_run_without_checkout_reports_no_order(monkeypatch, capsys):
+    _fake_agent(monkeypatch, [_reply("end_turn", _text("Nothing fits your budget."))])
+    assert _main(monkeypatch, "buy a car") == 0
+    assert capsys.readouterr().out.strip().splitlines()[-1] == agent.NO_ORDER
+
+
+@pytest.mark.parametrize(
+    "replies",
+    [
+        [_reply("refusal")],
+        [_reply("max_tokens", _text("..."))],
+        [_reply("tool_use", _checkout([{"product_id": "pens-10", "qty": 1}]))] * agent.MAX_TURNS,
+    ],
+)
+def test_failed_runs_exit_non_zero(monkeypatch, capsys, replies):
+    _fake_agent(monkeypatch, replies, decision={"decision": "captured", "reasons": [], "total_eur": 4.9})
+    assert _main(monkeypatch, "buy pens") != 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert not lines or not lines[-1].startswith("Status:")  # no summary line on failure
+
+
+def test_checkout_error_exits_non_zero(monkeypatch, capsys):
+    _fake_agent(
+        monkeypatch,
+        [_reply("tool_use", _checkout([{"product_id": "pens-10", "qty": 1}])), _reply("end_turn", _text("Sorry."))],
+    )
+    monkeypatch.setattr(agent, "BACKEND_URL", "http://127.0.0.1:9")  # checkout cannot reach the guard
+    assert _main(monkeypatch, "buy pens") == 3
+
+
+def test_agent_log_prefixes_run_id(monkeypatch):
+    sent = []
+    monkeypatch.setenv("AGENT_RUN_ID", "run_42")
+
+    class Resp:
+        def close(self):
+            pass
+
+    def fake_urlopen(req, timeout):
+        sent.append(json.loads(req.data))
+        return Resp()
+
+    monkeypatch.setattr(agent.urllib.request, "urlopen", fake_urlopen)
+    agent.agent_log("Browsing 12 products")
+    assert sent == [{"agent_id": agent.AGENT_ID, "message": "[run_42] Browsing 12 products"}]
+
+
+def test_scenario_labels_cover_every_scenario():
+    assert set(agent.SCENARIO_LABELS) == set(agent.SCENARIOS)
+    assert list(agent.SCENARIO_LABELS) == ["1", "4", "2", "3"]  # demo order
