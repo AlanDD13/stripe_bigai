@@ -185,3 +185,23 @@ def test_fast_demo_run_has_no_pace_reason(client):
     for c in (cart(PENS, COFFEE), cart(PENS), cart(HEADPHONES), cart(COFFEE)):
         r = client.post("/evaluate-cart", json=c).json()
         assert not any("unusual pace" in x for x in r["reasons"])
+
+
+def test_agent_run_is_idle_without_runner(client, monkeypatch):
+    monkeypatch.setattr(main, "agent_runner", None)
+    assert client.get("/events").json()["agent_run"]["state"] == "idle"
+
+
+def test_agent_run_reports_runner_state(client, monkeypatch):
+    fake = type("R", (), {"current_run": staticmethod(lambda: {
+        "run_id": "run_1", "state": "running", "request": "buy pens", "started_at": 1.0})})
+    monkeypatch.setattr(main, "agent_runner", fake)
+    run = client.get("/events").json()["agent_run"]
+    assert run["state"] == "running" and run["request"] == "buy pens"
+
+
+def test_agent_run_garbage_shows_failed_not_crash(client, monkeypatch):
+    fake = type("R", (), {"current_run": staticmethod(lambda: {"state": "dancing"})})
+    monkeypatch.setattr(main, "agent_runner", fake)
+    r = client.get("/events")
+    assert r.status_code == 200 and r.json()["agent_run"]["state"] == "failed"

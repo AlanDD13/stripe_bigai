@@ -95,6 +95,18 @@ class Modes(BaseModel):
     judge: str = "stub"  # "llm" | "stub"
 
 
+class AgentRun(BaseModel):
+    """State of the dashboard-launched agent run (Feature 0)."""
+
+    run_id: Optional[str] = None
+    state: Literal["idle", "running", "done", "failed"] = "idle"
+    request: Optional[str] = None
+    started_at: Optional[float] = None
+    finished_at: Optional[float] = None
+    summary: Optional[str] = None
+    order_id: Optional[str] = None
+
+
 class EventsResponse(BaseModel):
     mandate: Optional[Mandate]
     balance: Optional[Balance]
@@ -102,3 +114,4 @@ class EventsResponse(BaseModel):
     orders: List[Order]
     log: List[LogLine]
     modes: Modes = Modes()
+    agent_run: AgentRun = AgentRun()
