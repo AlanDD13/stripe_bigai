@@ -85,3 +85,10 @@ def test_defaults_to_sonnet(monkeypatch):
     monkeypatch.delenv("AGENT_MODEL", raising=False)
     monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False, raising=False)
     assert importlib.reload(agent).MODEL == "claude-sonnet-5-5"
+
+
+def test_agent_log_is_best_effort(monkeypatch):
+    # Nothing listens on this port: the call must return quickly and never raise.
+    monkeypatch.setattr(agent, "BACKEND_URL", "http://127.0.0.1:9")
+    agent.agent_log("hello")
+    agent.agent_log("hello", dry_run=True)
