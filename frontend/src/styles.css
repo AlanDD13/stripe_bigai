@@ -564,9 +564,10 @@ input:focus, textarea:focus { border-color: var(--ink); outline: 0; }
 .reset-confirm { border: 1px solid var(--line-strong); border-radius: 6px; }
 
 /* Toast: dark slip, tone carried by the icon */
-.feedback-toast, .feedback-toast.warning, .feedback-toast.danger { background: var(--ink); color: #f1f2ec; border: 0; border-left: 3px solid #5cc489; border-radius: 6px; box-shadow: 0 12px 30px -12px rgba(29, 31, 27, .45); }
-.feedback-toast.warning { border-left-color: var(--yellow); }
-.feedback-toast.danger { border-left-color: #e0685e; }
+.feedback-toast, .feedback-toast.warning, .feedback-toast.danger { background: var(--ink); color: #f1f2ec; border: 0; border-radius: 6px; box-shadow: 0 12px 30px -12px rgba(29, 31, 27, .45); }
+.feedback-toast > div > svg { color: #5cc489; }
+.feedback-toast.warning > div > svg { color: var(--yellow); }
+.feedback-toast.danger > div > svg { color: #f08a80; }
 .feedback-toast .icon-button:hover { background: #ffffff1a; }
 .message { border-radius: 6px; }
 
