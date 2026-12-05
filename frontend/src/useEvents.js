@@ -73,6 +73,11 @@ export default function useEvents() {
             .reduce((sum, o) => sum + o.total_eur, 0);
           return { ...current, orders, spent_eur: Math.round(spent * 100) / 100 };
         });
+      } else if (result?.domain && result?.status) {
+        setData((current) => current ? {
+          ...current,
+          merchants: [...(current.merchants || []).filter((shop) => shop.domain !== result.domain), result],
+        } : current);
       } else if (key === 'policy') {
         setData((current) => current ? { ...current, mandate: result } : current);
       } else if (key === 'reset') {
