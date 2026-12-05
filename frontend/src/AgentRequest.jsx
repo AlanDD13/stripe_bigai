@@ -4,8 +4,23 @@ import { agentId, errorMessage, request } from './api.js';
 
 const MAX_REQUEST_LENGTH = 300;
 const SYNC_TIMEOUT_MS = 100_000;
+const REVIEW_OUTCOMES = { approved: 'Approved & paid.', rejected: 'Rejected. Reservation released.' };
 
-export default function AgentRequest({ run, connected, disabled }) {
+function noOrderExplanation(runId, log) {
+  if (!runId) return '';
+  const prefix = `[${runId}] `;
+  for (let index = log.length - 1; index >= 0; index -= 1) {
+    const line = log[index];
+    if (line.source !== 'agent') continue;
+    const message = line.message.replace(`${agentId}: `, '');
+    if (!message.startsWith(prefix)) continue;
+    const detail = message.slice(prefix.length).trim();
+    if (detail && !/^(?:Status:|New task:|Dashboard asked the agent:|Browsing \d+ products|Opened product page:|Checkout:)/i.test(detail)) return detail;
+  }
+  return '';
+}
+
+export default function AgentRequest({ run, order, log = [], connected, disabled }) {
   const [draft, setDraft] = useState('');
   const [scenarios, setScenarios] = useState([]);
   const [available, setAvailable] = useState(null);
@@ -20,16 +35,25 @@ export default function AgentRequest({ run, connected, disabled }) {
   useEffect(() => {
     if (!connected) return;
     const controller = new AbortController();
-    request('/agent/scenarios', { signal: controller.signal }).then((examples) => {
-      if (controller.signal.aborted) return;
-      setAvailable(Array.isArray(examples));
-      if (Array.isArray(examples)) {
-        setScenarios(examples.filter(({ id, label, request: prompt }) => id && label && typeof prompt === 'string'));
+    let timer;
+    const loadScenarios = async (retry) => {
+      try {
+        const examples = await request('/agent/scenarios', { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(examples)) throw new Error('Invalid scenario response');
+        setScenarios(examples.filter((item) => item?.id && item.label && typeof item.request === 'string'));
+        setAvailable(true);
+      } catch {
+        if (controller.signal.aborted) return;
+        if (retry) timer = setTimeout(() => loadScenarios(false), 1200);
+        else setAvailable(false);
       }
-    }).catch(() => {
-      if (!controller.signal.aborted) setAvailable(false);
-    });
-    return () => controller.abort();
+    };
+    loadScenarios(true);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [connected]);
 
   useEffect(() => {
@@ -76,6 +100,8 @@ export default function AgentRequest({ run, connected, disabled }) {
 
   const failed = run?.state === 'failed' && !locked;
   const completed = run?.state === 'done' && !locked;
+  const summary = REVIEW_OUTCOMES[order?.decision] || run?.summary || 'Agent finished. Check Purchases for any new orders.';
+  const explanation = completed && /^Status:\s*NO ORDER\b/i.test(summary) ? noOrderExplanation(run.run_id, log) : '';
   return (
     <section className="panel agent-request" aria-labelledby="agent-request-title">
       <div className="section-heading">
@@ -125,9 +151,10 @@ export default function AgentRequest({ run, connected, disabled }) {
           </div>
         )}
         {completed && !error && (
-          <p className="request-result" role="status">
-            {run.summary || 'Agent finished. Check Purchases for any new orders.'}
-          </p>
+          <div className="request-outcome" role="status">
+            <p className="request-result">{summary}</p>
+            {explanation && <p className="request-help">{explanation}</p>}
+          </div>
         )}
       </form>
     </section>

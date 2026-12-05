@@ -220,6 +220,34 @@ test('a request starts the agent explicitly and links its held order through the
   await expect(input).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: '.impeccable/review/request-mobile.png', fullPage: true, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.getByRole('button', { name: 'Approve €89.00' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Approved & paid.');
+});
+
+test('no-order result shows only the explanation from the current run', async ({ page, request }) => {
+  const setRun = await mockAgentApi(page, (route) => route.fulfill({ json: {} }));
+  const summary = 'Status: NO ORDER (the agent did not check out).';
+  const explanation = 'The shop does not sell gaming mice.';
+  for (const message of [`[active-run] ${explanation}`, `[active-run] ${summary}`, '[other-run] No delivery available.']) {
+    expect((await request.post(`${api}/agent-log`, { data: { message } })).ok()).toBeTruthy();
+  }
+  setRun({ run_id: 'active-run', state: 'done', summary });
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Ask your agent' });
+  await expect(panel.getByRole('status')).toContainText(summary);
+  await expect(panel.getByRole('status')).toContainText(explanation);
+  await expect(panel.getByRole('status')).not.toContainText('No delivery available.');
+});
+
+test('example prompts recover after the first request fails', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/api/agent/scenarios', (route) => {
+    attempts += 1;
+    return attempts === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: agentScenarios });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toBeVisible();
+  expect(attempts).toBe(2);
 });
 
 test('agent launch errors preserve the request and a failed run can be retried', async ({ page }) => {
