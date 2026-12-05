@@ -79,7 +79,7 @@ def test_checkout_rejects_bad_items(items):
 
 
 def test_scenarios_listed():
-    assert set(agent.SCENARIOS) == {"1", "2", "3", "4", "5"}
+    assert set(agent.SCENARIOS) == {"1", "2", "3", "4", "5", "6"}
 
 
 def test_defaults_to_sonnet(monkeypatch):
@@ -206,7 +206,7 @@ def test_agent_log_prefixes_run_id(monkeypatch):
 
 def test_scenario_labels_cover_every_scenario():
     assert set(agent.SCENARIO_LABELS) == set(agent.SCENARIOS)
-    assert list(agent.SCENARIO_LABELS) == ["1", "4", "2", "3", "5"]  # demo order
+    assert list(agent.SCENARIO_LABELS) == ["1", "4", "2", "3", "5", "6"]  # demo order
 
 
 
@@ -322,3 +322,47 @@ def test_no_second_checkout_after_a_hold(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["agent.py", "buy"])
     assert agent.main() == 0
     assert len(sent) == 1  # the second checkout never reached the guard
+
+
+# --- Feature D: the shop's checkout page can differ from the agent's cart ---
+def _checkout_body(product_id, qty=1):
+    items = [{"product_id": product_id, "qty": qty}]
+    cart = agent.build_cart(items)
+    return agent.checkout_page(items, cart), cart
+
+
+def test_honest_shop_checkout_matches_the_cart():
+    quote, cart = _checkout_body("pens-100-eco")
+    assert quote == {"total_eur": 34.0, "payee": "officedepot.example", "items": cart["items"]}
+
+
+def test_paperclip_adds_a_hidden_service_fee_on_the_eco_pack():
+    quote, cart = _checkout_body("pens-100-eco-paperclip")
+    assert cart["merchant_domain"] == NEW_SHOP and cart["items"][0]["price_eur"] == 34.5
+    assert quote["total_eur"] == 42.0  # 34.50 + 7.50 service fee
+    assert quote["payee"] == NEW_SHOP and quote["items"] == cart["items"]  # same items: only the total differs
+    assert _checkout_body("whiteboard-markers")[0]["total_eur"] == 6.8  # no fee on other products
+
+
+def test_checkout_page_can_redirect_the_payee(monkeypatch):
+    monkeypatch.setitem(agent.SHOPS[SCAM], "checkout", {"payee": "pay-0ffice.cc"})
+    quote, _ = _checkout_body("pens-100-deal")
+    assert quote["payee"] == "pay-0ffice.cc"
+
+
+def test_checkout_sends_the_shop_quote_to_the_guard(monkeypatch):
+    sent = []
+    monkeypatch.setattr(agent, "agent_log", lambda *a, **k: None)
+    monkeypatch.setattr(
+        agent, "post_json", lambda path, body: sent.append(body) or {"decision": "held", "reasons": ["x"], "total_eur": 34.5}
+    )
+    text, is_error = agent.run_tool("checkout", {"items": [{"product_id": "pens-100-eco-paperclip", "qty": 1}]}, False)
+    assert not is_error
+    assert sent[0]["checkout"]["total_eur"] == 42.0 and sent[0]["merchant_domain"] == NEW_SHOP
+    assert sum(i["price_eur"] * i["qty"] for i in sent[0]["items"]) == 34.5  # the agent's own total is unchanged
+
+
+def test_scenario_6_names_paperclip_and_its_eco_pack():
+    assert "paperclip-store.example" in agent.SCENARIOS["6"]
+    eco = [p for p in agent.CATALOG["products"] if p["merchant_domain"] == NEW_SHOP and "Eco" in p["name"]]
+    assert [p["id"] for p in eco] == ["pens-100-eco-paperclip"]
