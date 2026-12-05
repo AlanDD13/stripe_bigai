@@ -16,7 +16,7 @@ test('empty state keeps supporting information collapsed and policy drafts survi
   await page.goto('/');
   await expect(page.getByText('Ready when your agent is.')).toBeVisible();
   await expect(page.getByLabel('Total budget (€)')).not.toBeVisible();
-  await page.getByText('Spending policy', { exact: true }).click();
+  await page.locator('.policy > summary').click();
   await page.getByLabel('Total budget (€)').fill('300');
   await page.waitForTimeout(1400);
   await expect(page.getByLabel('Total budget (€)')).toHaveValue('300');
