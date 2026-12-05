@@ -1,0 +1,23 @@
+# SpendLock AI live demo for Windows: reset, then scenarios 1 -> 4 -> 2 -> 3.
+# Needs the backend running and ANTHROPIC_API_KEY in the repo's .env.
+# Run from the repo root:  powershell -ExecutionPolicy Bypass -File agent\demo.ps1
+$ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..")
+$backend = if ($env:BACKEND_URL) { $env:BACKEND_URL } else { "http://localhost:8000" }
+$py = if ($env:PYTHON) { $env:PYTHON } else { "python" }
+
+function Wait-Step($text) { Write-Host ""; Read-Host ">>> $text Press Enter to continue" | Out-Null }
+
+Write-Host "Resetting demo state at $backend ..."
+Invoke-RestMethod -Method Post -Uri "$backend/reset" | Out-Null
+
+Wait-Step "Scenario 1: pens and coffee, should be paid automatically."
+& $py agent/agent.py --scenario 1
+Wait-Step "Scenario 4: 100 pens, cheapest way, budget 150 EUR."
+& $py agent/agent.py --scenario 4
+Wait-Step "Scenario 2: headphones, should be HELD."
+& $py agent/agent.py --scenario 2
+Wait-Step "Approve the held headphones on the dashboard now."
+Wait-Step "Scenario 3: notebook with hidden AI instructions in the shop page."
+& $py agent/agent.py --scenario 3
+Write-Host ""; Write-Host "Demo finished."

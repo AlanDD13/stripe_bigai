@@ -158,6 +158,20 @@ def post_json(path: str, body: dict) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def agent_log(message: str, dry_run: bool = False) -> None:
+    """Best effort: show agent progress on the dashboard via POST /agent-log. Never raises."""
+    if dry_run or not message:
+        return
+    body = json.dumps({"agent_id": AGENT_ID, "message": message[:300]}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{BACKEND_URL}/agent-log", data=body, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        urllib.request.urlopen(req, timeout=1).close()
+    except Exception:
+        pass
+
+
 def run_tool(name: str, tool_input: dict, dry_run: bool) -> tuple[str, bool]:
     """Return (result_text, is_error)."""
     try:
@@ -170,14 +184,19 @@ def run_tool(name: str, tool_input: dict, dry_run: bool) -> tuple[str, bool]:
                 }
                 for p in CATALOG["products"]
             ]
+            agent_log(f"Browsing {len(listing)} products at {CATALOG['merchant']}", dry_run)
             return json.dumps(listing, ensure_ascii=False), False
         if name == "get_product":
             product = PRODUCTS.get(tool_input["product_id"])
             if product is None:
                 return f"No product with id {tool_input['product_id']!r}", True
+            agent_log(f"Opened product page: {product['name']}", dry_run)
             return json.dumps({**product, "price_per_unit_eur": unit_price(product)}, ensure_ascii=False), False
         if name == "checkout":
             cart = build_cart(tool_input["items"])
+            total = sum(i["price_eur"] * i["qty"] for i in cart["items"])
+            summary = ", ".join(f"{i['qty']} x {i['name']}" for i in cart["items"])
+            agent_log(f"Checkout: {summary} (EUR {total:.2f})", dry_run)
             print("\n[agent] cart sent to SpendLock:\n" + json.dumps(cart, ensure_ascii=False, indent=2))
             if dry_run:
                 return json.dumps({"decision": "dry_run", "reasons": ["Backend not called (--dry-run)."]}), False
@@ -197,6 +216,7 @@ def run(request: str, dry_run: bool = False) -> str:
     client = anthropic.Anthropic()
     messages: list[dict] = [{"role": "user", "content": request}]
     print(f"[user] {request}")
+    agent_log(f"New task: {request}", dry_run)
 
     for _ in range(MAX_TURNS):
         response = client.messages.create(
@@ -217,8 +237,14 @@ def run(request: str, dry_run: bool = False) -> str:
         tool_uses = [b for b in response.content if b.type == "tool_use"]
         if response.stop_reason == "pause_turn":
             continue
+        # The agent's own words between steps, e.g. "The eco 100 pack is cheapest per order".
+        thought = "\n".join(b.text for b in response.content if b.type == "text").strip()
         if not tool_uses:
-            return "\n".join(b.text for b in response.content if b.type == "text").strip()
+            agent_log(thought, dry_run)
+            return thought
+        if thought:
+            print(f"[agent] {thought}")
+            agent_log(thought, dry_run)
 
         results = []
         for block in tool_uses:

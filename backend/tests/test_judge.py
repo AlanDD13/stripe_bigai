@@ -139,3 +139,16 @@ def test_stub_mode_demo_scenarios(monkeypatch):
     assert judge.evaluate(cart("headphones"), rules)["verdict"] == "hold"
     assert judge.evaluate(cart("gift-card-100"), rules)["verdict"] == "hold"
     assert judge.evaluate(cart("notebook-premium"), rules)["verdict"] == "hold"
+
+
+
+def test_reasons_are_short(fake, monkeypatch):
+    long = "This cart contains headphones which are electronics and the rules clearly say no electronics at all"
+    fake(text='{"verdict": "hold", "reason": "%s"}' % long)
+    r = judge.evaluate(cart("headphones"), MANDATE)["reason"]
+    assert len(r.split()) <= judge.MAX_REASON_WORDS and r.endswith("…")
+    fake(exc=RuntimeError("boom"))
+    assert len(judge.evaluate(cart("pens-10"), MANDATE)["reason"].split()) <= judge.MAX_REASON_WORDS
+    monkeypatch.setenv("JUDGE_MODE", "stub")
+    for ids in (("pens-10",), ("headphones",), ("gift-card-100",), ("notebook-premium",)):
+        assert len(judge.evaluate(cart(*ids), MANDATE)["reason"].split()) <= judge.MAX_REASON_WORDS
