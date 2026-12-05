@@ -6,6 +6,6 @@ import Landing from './Landing.jsx';
 import './styles.css';
 
 const Screen = /^\/pitch\/?$/.test(window.location.pathname) ? Landing : App;
-if (Screen === Landing) document.title = 'SpendLock AI — Agentic spending under control';
+if (Screen === Landing) document.title = 'SpendLock AI · Agentic spending under control';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><Screen /></React.StrictMode>);

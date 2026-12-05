@@ -37,7 +37,7 @@ function useNewOrderFeedback(snapshotOrders, announce) {
     const outcome = states[order.decision];
     if (!outcome) return;
     const reason = order.decision === 'refused' ? order.reasons?.find((entry) => entry.trim()) : '';
-    announce(`${outcome.label} · ${title} · ${money(order.total_eur)}${reason ? ` — ${reason}` : ''}`, outcome.tone);
+    announce(`${outcome.label} · ${title} · ${money(order.total_eur)}${reason ? `. ${reason}` : ''}`, outcome.tone);
   }, [snapshotOrders, announce]);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ function ServiceModes({ balance, modes }) {
   const stripeMode = { test: 'test', stub: 'stub' }[modes?.stripe];
   const bankMode = { live: 'live', fallback: 'fallback', stub: 'stub' }[modes?.obp];
   const judgeMode = { llm: 'live', stub: 'stub' }[modes?.judge];
-  let bankAmount = '—';
+  let bankAmount = '-';
   if (balance) {
     try {
       bankAmount = new Intl.NumberFormat('en-IE', { style: 'currency', currency: balance.currency }).format(balance.amount);
@@ -101,22 +101,31 @@ function ServiceModes({ balance, modes }) {
 function Budget({ data, orders }) {
   const cap = data?.mandate?.cap_eur || 0;
   const used = data?.spent_eur || 0;
+  const remaining = Math.max(0, cap - used);
   const reserved = orders.filter((o) => o.decision === 'held').reduce((sum, o) => sum + o.total_eur, 0);
   const paid = orders.filter((o) => ['captured', 'approved'].includes(o.decision)).reduce((sum, o) => sum + o.total_eur, 0);
-  return <section className="budget-panel" aria-label="Spending budget">
-    <details className="budget-disclosure">
-      <summary>
-        <div className="budget-amount"><span>Budget remaining</span><strong data-testid="remaining">{data?.mandate ? money(Math.max(0, cap - used)) : '—'}</strong></div>
-        <div className="budget-usage">
-          <div className="budget-caption"><span>{data ? `${money(used)} used` : '— used'}</span><span>{data?.mandate ? `of ${money(cap)}` : 'Budget unavailable'}</span></div>
-          <div className="budget-track" aria-hidden="true"><span className="paid-fill" style={{ width: `${cap ? Math.min(100, paid / cap * 100) : 0}%` }} /><span className="held-fill" style={{ width: `${cap ? Math.min(Math.max(0, 100 - paid / cap * 100), reserved / cap * 100) : 0}%` }} /></div>
-          {data && <div className="budget-legend"><span><i className="paid-fill" />{money(paid)} paid</span><span><i className="held-fill" />{money(reserved)} reserved</span></div>}
-        </div>
-        <span className="budget-toggle">Budget details<Icon name="chevron" size={18} /></span>
-      </summary>
-      <div className="budget-breakdown"><div><span>Paid</span><strong>{money(paid)}</strong></div><div><span>Reserved</span><strong>{money(reserved)}</strong></div><div><span>Used (paid + reserved)</span><strong>{money(used)}</strong></div><div><span>Total budget</span><strong>{money(cap)}</strong></div></div>
-      {used > cap && <p className="budget-overrun">Existing purchases exceed this budget. Increase the budget or release held purchases.</p>}
-    </details>
+  const bank = data?.balance?.amount;
+  const buffer = data?.mandate?.min_balance_eur ?? 0;
+  const bankFree = Number.isFinite(bank) ? Math.max(0, bank - reserved - buffer) : null;
+  const safe = bankFree === null ? remaining : Math.min(remaining, bankFree);
+  const share = cap ? remaining / cap : 1;
+  const level = !data?.mandate ? '' : share <= 0.1 ? 'critical' : share <= 0.25 ? 'low' : '';
+  const levelLabel = { critical: 'Almost out of budget', low: 'Budget running low' }[level];
+  return <section className={`budget-panel ${level ? `budget-${level}` : ''}`} aria-label="Spending budget">
+    <div className="budget-head">
+      <div className="budget-amount"><span>Budget remaining</span><strong data-testid="remaining">{data?.mandate ? money(remaining) : '-'}</strong></div>
+      {levelLabel && <span className="budget-level"><Icon name="alert" size={14} />{levelLabel}</span>}
+    </div>
+    <div className="budget-usage">
+      <div className="budget-track" aria-hidden="true"><span className="paid-fill" style={{ width: `${cap ? Math.min(100, paid / cap * 100) : 0}%` }} /><span className="held-fill" style={{ width: `${cap ? Math.min(Math.max(0, 100 - paid / cap * 100), reserved / cap * 100) : 0}%` }} /></div>
+      <div className="budget-caption">{data ? <><span><i className="paid-fill" />{money(paid)} paid</span><span><i className="held-fill" />{money(reserved)} reserved</span><span>of {data?.mandate ? money(cap) : '-'}</span></> : <span>Budget unavailable</span>}</div>
+    </div>
+    <dl className="money-facts">
+      <div><dt>Bank balance</dt><dd>{Number.isFinite(bank) ? money(bank) : '-'}</dd></div>
+      <div><dt>Safety buffer</dt><dd>{buffer > 0 ? money(buffer) : 'Off'}</dd></div>
+      <div className="money-safe"><dt>Safe to spend now</dt><dd>{data?.mandate ? money(safe) : '-'}</dd></div>
+    </dl>
+    {used > cap && <p className="budget-overrun">Existing purchases exceed this budget. Increase the budget or release held purchases.</p>}
   </section>;
 }
 
@@ -263,7 +272,7 @@ function Purchases({ orders, data, mutate, disabled, pending, highlighted }) {
   const visible = orders.filter((o) => filter === 'all' || (filter === 'paid' ? ['captured', 'approved'].includes(o.decision) : filter === 'closed' ? ['refused', 'rejected'].includes(o.decision) : o.decision === 'held'))
     .sort((a, b) => Number(b.decision === 'held') - Number(a.decision === 'held') || b.created_at - a.created_at);
   return <section className="panel purchases" aria-labelledby="purchases-title">
-    <div className="section-heading"><div><h2 id="purchases-title">Purchases</h2>{heldCount > 0 && <span className="review-count">{heldCount} need{heldCount === 1 ? 's' : ''} approval</span>}</div><label className="filter-label"><span className="sr-only">Filter purchases</span><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All purchases</option><option value="held">Needs approval</option><option value="paid">Paid</option><option value="closed">Declined & rejected</option></select></label></div>
+    <div className="section-heading"><div className="purchases-title"><h2 id="purchases-title">Purchases</h2>{heldCount > 0 && <p className="decision-strip" role="note"><strong>{heldCount} waiting for you</strong>{money(orders.filter((o) => o.decision === 'held').reduce((sum, o) => sum + o.total_eur, 0))} reserved, nothing paid yet</p>}</div><label className="filter-label"><span className="sr-only">Filter purchases</span><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All purchases</option><option value="held">Needs approval</option><option value="paid">Paid</option><option value="closed">Declined & rejected</option></select></label></div>
     {!data ? <div className="loading-orders" aria-label="Loading purchases"><div /><div /><div /></div> : !orders.length ? <div className="empty-state"><span className="empty-icon"><Icon name="bag" size={30} /></span><h3>Ready when your agent is.</h3><p>Purchases will appear here as your agent shops.<br />You’ll see what was paid and what needs your say.</p><span className="empty-note"><Icon name="lock" size={14} />Your spending policy sets the limits.</span></div> : !visible.length ? <div className="empty-filter"><h3>No purchases in this view.</h3><button className="text-button" onClick={() => setFilter('all')}>Show all purchases</button></div> : <div className="order-list">{visible.map((order) => (
       <Order key={order.order_id} order={order} open={openId === order.order_id}
         onToggle={() => setOpenId(openId === order.order_id ? null : order.order_id)}
@@ -311,17 +320,21 @@ export default function App() {
   const orders = (data?.orders || []).filter((order) => order.agent_id === agentId);
   const requestOrder = orders.find((order) => order.order_id === data?.agent_run?.order_id);
   const disabled = !connected || !!pending;
+  const heldCount = orders.filter((order) => order.decision === 'held').length;
+  useEffect(() => {
+    document.title = heldCount ? `(${heldCount}) Needs your OK · SpendLock AI` : 'SpendLock AI · Office spending';
+  }, [heldCount]);
   const closePolicy = () => {
     setPolicyOpen(false);
     policyButton.current?.focus();
   };
   return <><a className="skip-link" href="#purchases-title">Skip to purchases</a><header className="app-header"><div className="header-inner"><a className="brand" href="/" aria-label="SpendLock AI home"><Icon name="lock" size={29} /><span>SpendLock <b>AI</b></span></a><span className="workspace-name">Maria’s studio</span><div className="header-tools"><span className={`connection ${connected ? 'online' : ''}`} role="status"><span />{connected ? 'Connected' : data ? 'Reconnecting' : 'Connecting'}</span><ServiceModes balance={data?.balance} modes={data?.modes} /></div></div></header>
-    <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag"><Icon name="lock" size={14} />Test workspace</span></div>
+    <main id="main" className="workspace"><div className="page-heading"><div><h1>Office spending</h1><p>Your agent shops. You have the final say.</p></div><span className="workspace-tag">Stripe test workspace</span></div>
       {connectionError && <div className="message connection-message" role="alert"><Icon name="alert" /><div><strong>{data ? 'Updates paused. Showing the last confirmed state.' : 'Waiting for the backend.'}</strong><p>{connectionError}{lastSync ? ` Last updated ${lastSync.toLocaleTimeString('en-GB')}.` : ''} Retrying automatically.</p></div><button className="button secondary" onClick={() => refresh()}>Retry now</button></div>}
       {actionError && <div className="message error-message" role="alert"><Icon name="alert" /><div><strong>Action could not be confirmed</strong><p>{actionError}</p><p>Review the latest order status before trying again.</p></div></div>}
       <Toast notice={notice} dismiss={dismissNotice} />
-      <Budget data={data} orders={orders} />
       <div className="main-grid request-layout">
+        <div className="money-column"><Budget data={data} orders={orders} /></div>
         <AgentRequest run={data?.agent_run} order={requestOrder} log={data?.log} connected={connected} disabled={disabled || !data?.mandate}
           policyOpen={policyOpen} policyButton={policyButton} onTogglePolicy={() => setPolicyOpen((open) => !open)}>
           <Policy mandate={data?.mandate} mutate={mutate} disabled={disabled} pending={pending} open={policyOpen} onClose={closePolicy} />
