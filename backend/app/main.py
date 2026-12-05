@@ -3,6 +3,7 @@
 Decision order: hard rules -> AI judge (can only make it stricter) -> Stripe.
 Run: uvicorn app.main:app --reload --port 8000   (from backend/)
 """
+import os
 import time
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -16,6 +17,8 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from . import judge, obp_svc, rules, store, stripe_svc  # noqa: E402
 from .models import (  # noqa: E402
+    AgentLogIn,
+    Modes,
     Balance,
     Cart,
     Decision,
@@ -52,6 +55,17 @@ app.add_middleware(
 def _balance(mandate: Optional[Mandate]) -> Balance:
     raw = obp_svc.get_balance(mandate.obp_account_id if mandate else None)
     return Balance(**raw)
+
+
+def _mode(module, default: str = "stub") -> str:
+    try:
+        return str(getattr(module, "mode")())
+    except Exception:
+        return default
+
+
+def _modes() -> Modes:
+    return Modes(stripe=_mode(stripe_svc), obp=_mode(obp_svc), judge=_mode(judge, os.getenv("JUDGE_MODE", "llm")))
 
 
 @app.get("/health")
@@ -106,22 +120,24 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
 
     decision = Decision.refused if result.refuse else (Decision.held if result.hold else Decision.captured)
 
-    # 2. AI judge: only consulted if not already refused; can only make it stricter
-    if decision != Decision.refused:
-        try:
-            raw = judge.evaluate(cart, mandate)
-            # Contract is a dict {"verdict", "reason"}; also accept a JudgeResult.
-            verdict = JudgeResult.model_validate(raw.model_dump() if hasattr(raw, "model_dump") else raw)
-        except Exception:
-            verdict = None
-        if verdict is None:
+    # 2. AI judge: can only make the decision stricter. On refused carts it runs
+    #    for explanation only (e.g. to surface prompt injection); refused stays refused.
+    try:
+        raw = judge.evaluate(cart, mandate)
+        # Contract is a dict {"verdict", "reason"}; also accept a JudgeResult.
+        verdict = JudgeResult.model_validate(raw.model_dump() if hasattr(raw, "model_dump") else raw)
+    except Exception:
+        verdict = None
+    if verdict is None:
+        if decision != Decision.refused:
             decision = Decision.held
             reasons.append("Policy check unavailable, needs review")
-        else:
-            store.add_log("judge", f"{verdict.verdict}: {verdict.reason}")
-            if verdict.verdict == "hold":
+    else:
+        store.add_log("judge", f"{verdict.verdict}: {verdict.reason}")
+        if verdict.verdict == "hold":
+            reasons.append(verdict.reason if decision != Decision.refused else f"AI check also flagged: {verdict.reason}")
+            if decision != Decision.refused:
                 decision = Decision.held
-                reasons.append(verdict.reason)
 
     # 3. Money
     pi_id = None
@@ -187,6 +203,13 @@ def reject(order_id: str) -> Order:
     return o
 
 
+@app.post("/agent-log")
+def agent_log(entry: AgentLogIn) -> dict:
+    """Agent posts what it is doing (browsing, comparing) so the dashboard can show it."""
+    store.add_log("agent", f"{entry.agent_id}: {entry.message[:300]}")
+    return {"ok": True}
+
+
 @app.get("/events", response_model=EventsResponse)
 def events(agent_id: str = DEFAULT_AGENT) -> EventsResponse:
     m = store.get_mandate(agent_id)
@@ -200,12 +223,22 @@ def events(agent_id: str = DEFAULT_AGENT) -> EventsResponse:
         spent_eur=store.spent_eur(agent_id),
         orders=sorted(store.orders.values(), key=lambda o: o.created_at, reverse=True),
         log=store.log[-100:],
+        modes=_modes(),
     )
 
 
 @app.post("/reset")
 def reset() -> dict:
-    """Demo helper: wipe state and reload the default mandate."""
+    """Demo helper: release every held reservation, wipe state, reload the default mandate."""
+    failed = []
+    for o in list(store.orders.values()):
+        if o.decision == Decision.held and o.payment_intent_id:
+            try:
+                stripe_svc.cancel(o.payment_intent_id)
+            except Exception:
+                failed.append(o.order_id)
+    if failed:  # don't wipe state that still has money reserved
+        raise HTTPException(502, f"Could not release reservations for {failed}; state kept")
     store.reset()
     _seed()
     return {"ok": True}

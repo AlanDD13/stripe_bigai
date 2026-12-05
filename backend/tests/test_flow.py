@@ -106,3 +106,40 @@ def test_demo_sequence_1_4_2_3(client):
     assert [s1["decision"], s4["decision"], s2["decision"], s3["decision"]] == ["captured", "captured", "held", "refused"]
     assert client.post(f"/orders/{s2['order_id']}/approve").json()["decision"] == "approved"
 
+
+
+def test_agent_log_shows_in_events(client):
+    client.post("/agent-log", json={"message": "compared 4 pen packs, eco 100-pack is cheapest"})
+    log = client.get("/events").json()["log"]
+    assert any(l["source"] == "agent" and "eco 100-pack" in l["message"] for l in log)
+
+
+def test_events_report_modes(client):
+    modes = client.get("/events").json()["modes"]
+    assert modes == {"stripe": "stub", "obp": "stub", "judge": "stub"}
+
+
+def test_refused_cart_still_shows_ai_injection_flag(client):
+    r = client.post("/evaluate-cart", json=cart(COFFEE, GIFT)).json()
+    assert r["decision"] == "refused"
+    assert any(x.startswith("AI check also flagged") for x in r["reasons"])
+
+
+def test_reset_cancels_held_reservations(client, monkeypatch):
+    cancelled = []
+    monkeypatch.setattr(stripe_svc, "cancel", lambda pi: cancelled.append(pi) or "canceled")
+    r = client.post("/evaluate-cart", json=cart(HEADPHONES)).json()
+    assert client.post("/reset").status_code == 200
+    assert len(cancelled) == 1
+    assert client.get("/events").json()["orders"] == []
+
+
+def test_reset_keeps_state_if_release_fails(client, monkeypatch):
+    client.post("/evaluate-cart", json=cart(HEADPHONES))
+
+    def boom(pi):
+        raise RuntimeError("stripe down")
+
+    monkeypatch.setattr(stripe_svc, "cancel", boom)
+    assert client.post("/reset").status_code == 502
+    assert len(client.get("/events").json()["orders"]) == 1

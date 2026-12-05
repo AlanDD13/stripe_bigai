@@ -82,9 +82,23 @@ class Balance(BaseModel):
     currency: str = "EUR"
 
 
+class AgentLogIn(BaseModel):
+    agent_id: str = "office-agent"
+    message: str
+
+
+class Modes(BaseModel):
+    """What is real vs fake right now, so the dashboard never overclaims."""
+
+    stripe: str = "stub"  # "test" | "stub"
+    obp: str = "stub"  # "live" | "fallback" | "stub"
+    judge: str = "stub"  # "llm" | "stub"
+
+
 class EventsResponse(BaseModel):
     mandate: Optional[Mandate]
     balance: Optional[Balance]
     spent_eur: float
     orders: List[Order]
     log: List[LogLine]
+    modes: Modes = Modes()
