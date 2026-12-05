@@ -113,7 +113,7 @@ def evaluate_cart(cart: Cart) -> EvaluateResponse:
     except Exception as e:  # fail closed: no balance, no payment
         bal = 0.0
         store.add_log("obp", f"Balance unavailable: {type(e).__name__}")
-    result = rules.check(cart, mandate, bal, store.spent_eur(cart.agent_id))
+    result = rules.check(cart, mandate, bal, store.spent_eur(cart.agent_id), list(store.orders.values()))
     reasons = result.refuse + result.hold
     for r in reasons:
         store.add_log("rules", r)
